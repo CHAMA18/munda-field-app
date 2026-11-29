@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "960362054271",
+    "project_id": "munda-bbe80",
+    "storage_bucket": "munda-bbe80.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:960362054271:android:eda8797bc904f2abf6754a",
+        "android_client_info": {
+          "package_name": "com.stackone.io"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBW4R--8Dp83AXymdcjJ4SqovDOEAyTlTM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

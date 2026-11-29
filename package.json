@@ -1,0 +1,51 @@
+{
+  "name": "tendai-mch",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host localhost",
+    "dev:demo": "firebase emulators:exec --config firebase.demo.json --project demo-munda --only auth \"bun run dev --mode demo --port 5184\"",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test tests/*.test.ts",
+    "test:e2e": "playwright test",
+    "sign": "bun scripts/sign-pack.ts",
+    "smoke:napster": "bun scripts/smoke-napster-proxy.ts",
+    "preview": "vite preview --host localhost",
+    "native:build": "vite build --mode native && node scripts/prepare-native.mjs",
+    "native:sync": "bun run native:build && cap sync",
+    "native:assets": "node scripts/native-assets.mjs && capacitor-assets generate --android --ios --assetPath native/assets --androidProject native/android --iosProject native/ios/App",
+    "android": "bun run native:sync && cap open android",
+    "ios": "bun run native:sync && cap open ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/cli": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
+    "@capacitor/ios": "^8.6.3",
+    "@capacitor/splash-screen": "^8.0.2",
+    "@capacitor/status-bar": "^8.0.4",
+    "@capgo/capacitor-social-login": "^8.7.13",
+    "@reduxjs/toolkit": "^2.15.0",
+    "@touchcastllc/napster-companion-api": "2.0.0",
+    "firebase": "^13.4.0",
+    "hono": "^4.6.14",
+    "idb-keyval": "^6.2.1",
+    "jose": "^6.2.18",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "zustand": "^5.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^26.6.10",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7"
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "munda-napster",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-27",
+  "observability": { "enabled": true },
+  "keep_vars": true,
+  // The district roster: accounts, access overrides and revocation cutoffs.
+  // The same database the district API reads, so a switch-off in the admin
+  // panel reaches this Worker on the next request.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "munda-district",
+      "database_id": "c3de6d2d-3d26-4a0a-b59c-63eb5bd721df",
+    },
+  ],
+  "vars": {
+    // Sessions per account per day, counted in D1 (napster_sessions). Leave
+    // unset to use the district default of 40.
+    "NAPSTER_DAILY_SESSIONS": "40",
+    "NAPSTER_AGENT_ID": "bb419c47-a030-46e0-beab-03ac8850c7c8",
+    "NAPSTER_FIELD_AGENT_ID": "bb419c47-a030-46e0-beab-03ac8850c7c8",
+    "NAPSTER_VIDEO_AGENT_ID": "bb419c47-a030-46e0-beab-03ac8850c7c8"
+  }
+}

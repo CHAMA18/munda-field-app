@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en" data-resolution="landscape">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: #0a120d;
+      }
+
+      #root {
+        position: relative;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #0a120d;
+      }
+
+      .layer {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+      }
+
+      /* ---------------------------------------------------------- plate */
+      .plate-wrap {
+        position: absolute;
+        inset: -6%;
+        overflow: hidden;
+      }
+
+      #plate {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: 50% 52%;
+        transform-origin: 52% 48%;
+        filter: saturate(0.94) contrast(1.06) brightness(0.95);
+      }
+
+      /* ---------------------------------------------------------- grade */
+      .warm {
+        position: absolute;
+        inset: 0;
+        mix-blend-mode: screen;
+        background:
+          radial-gradient(58% 42% at 53% 42%, rgba(255, 196, 138, 0.34), rgba(255, 196, 138, 0) 68%),
+          radial-gradient(90% 60% at 18% 8%, rgba(214, 226, 220, 0.14), rgba(214, 226, 220, 0) 70%);
+      }
+
+      .deep {
+        position: absolute;
+        inset: 0;
+        background:
+          linear-gradient(184deg, rgba(6, 20, 26, 0.28) 0%, rgba(8, 18, 14, 0) 34%),
+          radial-gradient(120% 90% at 62% 58%, rgba(6, 16, 11, 0) 40%, rgba(6, 16, 11, 0.5) 100%);
+      }
+
+      /* ---------------------------------------------------------- mist */
+      .mist {
+        position: absolute;
+        border-radius: 50%;
+        mix-blend-mode: screen;
+        filter: blur(26px);
+        will-change: transform, opacity;
+      }
+
+      .mist--a {
+        left: 4%;
+        top: 43%;
+        width: 62%;
+        height: 19%;
+        background: radial-gradient(ellipse at center, rgba(255, 246, 232, 0.5), rgba(255, 246, 232, 0) 68%);
+        opacity: 0.34;
+      }
+
+      .mist--b {
+        left: 40%;
+        top: 50%;
+        width: 56%;
+        height: 17%;
+        background: radial-gradient(ellipse at center, rgba(232, 242, 236, 0.44), rgba(232, 242, 236, 0) 70%);
+        opacity: 0.3;
+      }
+
+      .mist--c {
+        left: -8%;
+        top: 55%;
+        width: 74%;
+        height: 13%;
+        filter: blur(38px);
+        background: radial-gradient(ellipse at center, rgba(255, 240, 220, 0.34), rgba(255, 240, 220, 0) 72%);
+        opacity: 0.26;
+      }
+
+      /* --------------------------------------------------- cloud shadow */
+      .cloud {
+        position: absolute;
+        left: 18%;
+        top: 48%;
+        width: 78%;
+        height: 46%;
+        border-radius: 50%;
+        mix-blend-mode: multiply;
+        filter: blur(60px);
+        background: radial-gradient(ellipse at center, rgba(18, 38, 30, 0.5), rgba(18, 38, 30, 0) 70%);
+        opacity: 0.16;
+      }
+
+      /* ---------------------------------------------------------- sun */
+      .bloom {
+        position: absolute;
+        left: 34%;
+        top: 24%;
+        width: 38%;
+        height: 44%;
+        mix-blend-mode: screen;
+        filter: blur(12px);
+        background: radial-gradient(
+          circle at center,
+          rgba(255, 226, 184, 0.62) 0%,
+          rgba(255, 198, 138, 0.24) 40%,
+          rgba(255, 184, 122, 0) 70%
+        );
+        opacity: 0.42;
+      }
+
+      .rays {
+        position: absolute;
+        left: 53%;
+        top: 43%;
+        width: 0;
+        height: 0;
+        mix-blend-mode: screen;
+        opacity: 0.5;
+      }
+
+      .ray {
+        position: absolute;
+        left: -34px;
+        bottom: -60px;
+        width: 68px;
+        height: 1180px;
+        transform-origin: 50% 100%;
+        filter: blur(26px);
+        background: linear-gradient(0deg, rgba(255, 230, 190, 0.3), rgba(255, 230, 190, 0) 72%);
+      }
+
+      .ray--b {
+        left: -18px;
+        width: 44px;
+        opacity: 0.7;
+        background: linear-gradient(0deg, rgba(255, 240, 210, 0.34), rgba(255, 240, 210, 0) 64%);
+      }
+
+      /* ---------------------------------------------------------- dust */
+      .dust {
+        position: absolute;
+        inset: 0;
+        overflow: hidden;
+      }
+
+      .mote {
+        position: absolute;
+        border-radius: 50%;
+        background: rgba(255, 240, 214, 0.95);
+        filter: blur(0.7px);
+        will-change: transform, opacity;
+      }
+
+      /* --------------------------------------------------------- grain */
+      .grain {
+        position: absolute;
+        inset: 0;
+        opacity: 0.16;
+        mix-blend-mode: overlay;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      }
+
+      .vignette {
+        position: absolute;
+        inset: 0;
+        background:
+          radial-gradient(120% 96% at 52% 46%, rgba(4, 12, 8, 0) 42%, rgba(4, 12, 8, 0.46) 100%),
+          linear-gradient(180deg, rgba(5, 14, 10, 0.42) 0%, rgba(5, 14, 10, 0) 26%);
+      }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="dawn"
+      data-start="0"
+      data-duration="24"
+      data-width="1920"
+      data-height="1080"
+    >
+      <div id="scene" class="layer">
+        <div class="plate-wrap">
+          <img id="plate" src="assets/dawn.jpg" alt="" />
+        </div>
+
+        <div class="warm" aria-hidden="true"></div>
+        <div class="deep" aria-hidden="true"></div>
+
+        <div class="mist mist--a" aria-hidden="true"></div>
+        <div class="mist mist--b" aria-hidden="true"></div>
+        <div class="mist mist--c" aria-hidden="true"></div>
+        <div class="cloud" aria-hidden="true"></div>
+
+        <div class="bloom" aria-hidden="true"></div>
+        <div class="rays" aria-hidden="true">
+          <span class="ray ray--a"></span>
+          <span class="ray ray--b"></span>
+        </div>
+
+        <div class="dust" id="dust" aria-hidden="true"></div>
+
+        <div class="grain" aria-hidden="true"></div>
+        <div class="vignette" aria-hidden="true"></div>
+      </div>
+    </div>
+
+    <script>
+      /* Seeded generator: the mote field is identical on every render. */
+      function seeded(seed) {
+        let a = seed;
+        return function () {
+          a |= 0;
+          a = (a + 0x6d2b79f5) | 0;
+          let t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+      }
+
+      const rand = seeded(20261125);
+      const dust = document.getElementById('dust');
+      const motes = [];
+
+      for (let i = 0; i < 54; i++) {
+        const el = document.createElement('span');
+        el.className = 'mote';
+        const size = 1.4 + rand() * 2.8;
+        const x = rand() * 100;
+        const y = 20 + rand() * 74;
+        el.style.width = size + 'px';
+        el.style.height = size + 'px';
+        el.style.left = x + '%';
+        el.style.top = y + '%';
+        el.style.opacity = 0;
+        dust.appendChild(el);
+        motes.push({
+          el,
+          opacity: 0.12 + rand() * 0.3,
+          dx: (rand() - 0.5) * 120,
+          dy: -18 - rand() * 54,
+        });
+      }
+
+      const tl = gsap.timeline({ paused: true });
+
+      /* breathing camera: returns to its exact start, zero velocity at both ends */
+      tl.fromTo(
+        '#plate',
+        { scale: 1.035, x: 0, y: 0 },
+        { scale: 1.085, x: -20, y: -12, duration: 12, ease: 'sine.inOut' },
+        0
+      ).to('#plate', { scale: 1.035, x: 0, y: 0, duration: 12, ease: 'sine.inOut' }, 12);
+
+      /* valley mist drifts across the round */
+      tl.fromTo(
+        '.mist--a',
+        { x: -60, y: 6, opacity: 0.26 },
+        { x: 150, y: -8, opacity: 0.44, duration: 12, ease: 'sine.inOut' },
+        0
+      )
+        .to('.mist--a', { x: -60, y: 6, opacity: 0.26, duration: 12, ease: 'sine.inOut' }, 12)
+        .fromTo(
+          '.mist--b',
+          { x: 70, y: -4, opacity: 0.2 },
+          { x: -140, y: 10, opacity: 0.36, duration: 12, ease: 'sine.inOut' },
+          0
+        )
+        .to('.mist--b', { x: 70, y: -4, opacity: 0.2, duration: 12, ease: 'sine.inOut' }, 12)
+        .fromTo(
+          '.mist--c',
+          { x: -90, y: 0, opacity: 0.18 },
+          { x: 110, y: -6, opacity: 0.32, duration: 12, ease: 'sine.inOut' },
+          0
+        )
+        .to('.mist--c', { x: -90, y: 0, opacity: 0.18, duration: 12, ease: 'sine.inOut' }, 12);
+
+      /* a cloud shadow crosses the near hills */
+      tl.fromTo(
+        '.cloud',
+        { x: -120, opacity: 0.1 },
+        { x: 200, opacity: 0.22, duration: 12, ease: 'sine.inOut' },
+        0
+      ).to('.cloud', { x: -120, opacity: 0.1, duration: 12, ease: 'sine.inOut' }, 12);
+
+      /* the sun breathes */
+      tl.fromTo(
+        '.bloom',
+        { scale: 1, opacity: 0.36 },
+        { scale: 1.06, opacity: 0.5, duration: 12, ease: 'sine.inOut' },
+        0
+      )
+        .to('.bloom', { scale: 1, opacity: 0.36, duration: 12, ease: 'sine.inOut' }, 12)
+        .fromTo(
+          '.rays',
+          { rotate: -1.1, opacity: 0.38 },
+          { rotate: 1.1, opacity: 0.6, duration: 12, ease: 'sine.inOut' },
+          0
+        )
+        .to('.rays', { rotate: -1.1, opacity: 0.38, duration: 12, ease: 'sine.inOut' }, 12);
+
+      /* pollen in the light */
+      motes.forEach(function (m) {
+        tl.fromTo(
+          m.el,
+          { x: 0, y: 0, opacity: 0 },
+          {
+            x: m.dx,
+            y: m.dy,
+            opacity: m.opacity,
+            duration: 12,
+            ease: 'sine.inOut',
+          },
+          0
+        ).to(
+          m.el,
+          { x: 0, y: 0, opacity: 0, duration: 12, ease: 'sine.inOut' },
+          12
+        );
+      });
+
+      window.__timelines['dawn'] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

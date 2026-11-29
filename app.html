@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#FBF4E8" />
+    <meta
+      name="description"
+      content="Munda field app — offline maternal and child health visits for community health workers."
+    />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="preload" href="/fonts/Satoshi-Variable.woff2" as="font" type="font/woff2" crossorigin />
+    <title>Munda · Field app</title>
+    <script>
+      // Keep Android on Capacitor's native padding path. Some newer WebViews
+      // report zero CSS safe-area insets when the viewport covers the window.
+      if (window.androidBridge) {
+        var viewport = document.querySelector('meta[name="viewport"]')
+        viewport.content = viewport.content.replace(', viewport-fit=cover', '')
+      }
+
+      // Paint the stored appearance before the app hydrates, so a dark phone
+      // never flashes a light shell on launch.
+      try {
+        var storedTheme = localStorage.getItem('munda-theme')
+        if (storedTheme === 'dark' || storedTheme === 'light') {
+          document.documentElement.dataset.theme = storedTheme
+        } else if (storedTheme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches) {
+          document.documentElement.dataset.theme = 'dark'
+        }
+      } catch (error) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

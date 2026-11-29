@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The field app's paper (#FBF4E8 in src/styles.css). Used for the window
+         background and, below Android 15, the system bar colours, so a launch
+         never flashes grey and the strip above the WebView matches the app. -->
+    <color name="munda_paper">#FBF4E8</color>
+</resources>

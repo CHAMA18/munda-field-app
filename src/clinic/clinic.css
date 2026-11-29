@@ -1,0 +1,618 @@
+/* Clinic desk — the receiving half of the handoff.
+   Shares the field app's palette, and inherits its tokens from styles.css. */
+
+.clinic {
+  min-height: 100dvh;
+  font-size: 13px;
+}
+
+.clinic-top {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 12px max(20px, calc((100vw - 1080px) / 2));
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--paper) 92%, transparent);
+  backdrop-filter: blur(10px);
+}
+
+.clinic-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.clinic-brand > span:last-child {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.clinic-mark {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.clinic-brand strong {
+  font-family: var(--serif);
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.clinic-brand em {
+  font-style: normal;
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.clinic-identity {
+  margin-left: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.3;
+}
+
+.clinic-nurse {
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.clinic-place {
+  font-size: 10px;
+  color: var(--ink-3);
+}
+
+.clinic-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+.clinic-link:hover {
+  color: var(--ink);
+  border-color: var(--line-strong);
+}
+
+.clinic-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.clinic-links .language-picker {
+  max-width: 12rem;
+  padding: 5px 8px;
+}
+
+.clinic-link--button {
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* The desk gate: staff-only, so it is its own small screen. */
+.clinic-gate {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px 18px;
+}
+
+.clinic-gate-card {
+  width: min(430px, 100%);
+  padding: 26px 24px 24px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--paper);
+  box-shadow: var(--shadow-md);
+}
+
+.clinic-gate-title {
+  margin: 6px 0 8px;
+  font-family: var(--serif);
+  font-size: 30px;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+}
+
+.clinic-gate-card .clinic-lede {
+  margin-bottom: 6px;
+}
+
+.clinic-demo {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 11px;
+  color: var(--ink-3);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.clinic-demo:hover {
+  color: var(--ink);
+}
+
+.clinic-main {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 28px 20px calc(76px + env(safe-area-inset-bottom));
+}
+
+.clinic-intro {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.clinic-intro h1 {
+  margin: 4px 0 8px;
+  font-size: 31px;
+  letter-spacing: -0.025em;
+}
+
+.clinic-lede {
+  max-width: 660px;
+  font-size: 13.5px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.clinic-refresh {
+  flex: none;
+}
+
+.clinic-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 10px 12px;
+  border: 1px solid rgba(179, 69, 44, 0.35);
+  border-radius: 11px;
+  background: var(--clay-soft);
+  color: var(--clay-deep);
+  font-size: 11.5px;
+}
+
+.clinic-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  margin: 22px 0 20px;
+}
+
+.clinic-stats > div {
+  padding: 12px 13px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--card);
+}
+
+.clinic-stats strong {
+  display: block;
+  font-family: var(--serif);
+  font-size: 24px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.clinic-stats span {
+  display: block;
+  margin-top: 4px;
+  font-size: 10px;
+  line-height: 1.35;
+  color: var(--ink-3);
+}
+
+.clinic-tabs {
+  display: inline-flex;
+  gap: 3px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(36, 26, 18, 0.055);
+}
+
+[data-theme='dark'] .clinic-tabs {
+  background: var(--card);
+}
+
+.clinic-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.clinic-tabs button span {
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(36, 26, 18, 0.08);
+  font-size: 9.5px;
+}
+
+[data-theme='dark'] .clinic-tabs button span {
+  background: var(--paper-deep);
+}
+
+.clinic-tabs button.on {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.clinic-tabs button.on span {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.inbox-card {
+  margin-top: 14px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--card);
+  box-shadow: var(--shadow-sm);
+}
+
+.inbox-card--now {
+  border-left: 3px solid var(--clay);
+}
+
+.inbox-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+
+.inbox-priority {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(36, 26, 18, 0.06);
+  color: var(--ink-2);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.inbox-priority.now {
+  background: var(--clay-soft);
+  color: var(--clay-deep);
+}
+
+.inbox-ref {
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  font-size: 10px;
+  color: var(--ink-3);
+}
+
+.inbox-time {
+  margin-left: auto;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+
+.inbox-card h2 {
+  margin: 10px 0 12px;
+  font-size: 20px;
+  line-height: 1.25;
+}
+
+.inbox-facts {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 14px;
+}
+
+.inbox-facts > div {
+  display: grid;
+  grid-template-columns: 86px minmax(0, 1fr);
+  gap: 12px;
+}
+
+.inbox-facts dt {
+  padding-top: 1px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.inbox-facts dd {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.inbox-facts dd span {
+  display: block;
+  font-size: 10.5px;
+  color: var(--ink-3);
+}
+
+.inbox-summary {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.inbox-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inbox-flags li {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--clay-soft);
+  color: var(--clay-deep);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.inbox-stage {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.inbox-stage li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+
+.inbox-stage li.done {
+  color: var(--ink-2);
+}
+
+.inbox-stage em {
+  font-style: normal;
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+
+.inbox-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--line-strong);
+}
+
+.inbox-stage .done .inbox-dot {
+  background: var(--leaf);
+}
+
+.inbox-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.inbox-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--leaf);
+}
+
+.inbox-editor {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+}
+
+.inbox-editor label {
+  display: block;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.inbox-editor textarea {
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.inbox-editor textarea:focus-visible {
+  outline: 2px solid var(--sky);
+  outline-offset: 1px;
+}
+
+.inbox-editor-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.inbox-editor-foot span {
+  font-size: 10px;
+  color: var(--ink-3);
+}
+
+.inbox-ack,
+.inbox-simulated {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  margin-top: 10px;
+  padding: 10px 11px;
+  border-radius: 10px;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.inbox-ack {
+  background: var(--leaf-soft);
+  color: var(--leaf);
+}
+
+.inbox-simulated {
+  background: var(--amber-soft);
+  color: var(--amber);
+}
+
+.inbox-ack svg,
+.inbox-simulated svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.clinic-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin-top: 16px;
+  padding: 44px 20px;
+  border: 1px dashed var(--line-strong);
+  border-radius: 16px;
+  color: var(--ink-3);
+  text-align: center;
+}
+
+.clinic-empty strong {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.clinic-empty span {
+  max-width: 420px;
+  font-size: 11px;
+  line-height: 1.55;
+}
+
+.clinic-foot {
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 10.5px;
+  line-height: 1.6;
+  color: var(--ink-3);
+}
+
+@media (max-width: 780px) {
+  .clinic-top {
+    flex-wrap: wrap;
+    padding-inline: 16px;
+  }
+
+  .clinic-identity {
+    order: 3;
+    width: 100%;
+    align-items: flex-start;
+  }
+
+  .clinic-main {
+    padding: 20px 16px calc(76px + env(safe-area-inset-bottom));
+  }
+
+  .clinic-intro {
+    flex-direction: column;
+  }
+
+  .clinic-intro h1 {
+    font-size: 26px;
+  }
+
+  .clinic-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .clinic-tabs {
+    display: flex;
+    width: 100%;
+  }
+
+  .clinic-tabs button {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .inbox-card {
+    padding: 15px;
+  }
+
+  .inbox-time {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .inbox-facts > div {
+    grid-template-columns: 74px minmax(0, 1fr);
+  }
+
+  .inbox-editor-foot {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

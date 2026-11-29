@@ -1,0 +1,43 @@
+.sign-in-role-switcher {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  margin-block: 14px 10px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--paper-deep);
+}
+
+.sign-in-role-switcher a {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 6px 4px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 750;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+}
+
+.sign-in-role-switcher a:hover {
+  background: var(--card);
+  color: var(--ink);
+}
+
+.sign-in-role-switcher a[aria-current='page'] {
+  border-color: var(--line);
+  background: var(--card);
+  color: var(--leaf);
+  box-shadow: var(--shadow-sm);
+  font-weight: 850;
+}
+
+.sign-in-role-switcher a:focus-visible {
+  outline: 2px solid var(--sky);
+  outline-offset: -2px;
+}

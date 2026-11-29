@@ -1,0 +1,98 @@
+/* Floating Munda help launcher. */
+
+.assistant-bubble {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(16px + env(safe-area-inset-bottom));
+  z-index: 55;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 750;
+  box-shadow: 0 14px 30px -14px rgba(36, 26, 18, 0.65);
+  cursor: pointer;
+}
+
+.assistant-bubble svg {
+  flex: none;
+}
+
+.assistant-bubble:hover {
+  background: var(--ink-2);
+}
+
+.assistant-bubble--open,
+.assistant-bubble--open:hover {
+  background: var(--clay);
+  color: #fff;
+}
+
+/* The field app keeps a bottom tab bar below 1100px. */
+.assistant-bubble[data-surface='field'] {
+  bottom: calc(84px + env(safe-area-inset-bottom));
+}
+
+.assistant-bubble-panel {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  z-index: 55;
+  width: min(420px, calc(100vw - 32px));
+  max-height: min(620px, calc(100dvh - 140px));
+  overflow-y: auto;
+  border-radius: 16px;
+}
+
+.assistant-bubble-panel:focus {
+  outline: none;
+}
+
+.assistant-bubble-panel[data-surface='field'] {
+  bottom: calc(144px + env(safe-area-inset-bottom));
+}
+
+.assistant-bubble-panel .assistant-chat {
+  box-shadow: 0 26px 60px -30px rgba(36, 26, 18, 0.75);
+}
+
+@media (min-width: 900px) {
+  .assistant-bubble[data-surface='field'],
+  .assistant-bubble-panel[data-surface='field'] {
+    bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+
+  .assistant-bubble-panel[data-surface='field'] {
+    bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 520px) {
+  .assistant-bubble {
+    width: 52px;
+    padding: 0;
+  }
+
+  .assistant-bubble span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .assistant-bubble-panel {
+    right: 12px;
+    left: 12px;
+    width: auto;
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "households": [
+    {
+      "id": "T-101",
+      "label": "Amara Bello",
+      "head": "Bello household",
+      "village": "Testville",
+      "houseNo": "H-101",
+      "distanceKm": 2.4,
+      "lat": -18.15,
+      "lng": 30.62,
+      "phoneTail": "0001",
+      "summary": "32 weeks pregnant · antenatal follow-up",
+      "childAge": "32 weeks pregnant",
+      "landmark": "Past the borehole, red gate"
+    }
+  ],
+  "schedule": [
+    {
+      "id": "T-101-1030",
+      "householdId": "T-101",
+      "reason": "anc",
+      "time": "10:30",
+      "priority": "routine"
+    }
+  ]
+}
