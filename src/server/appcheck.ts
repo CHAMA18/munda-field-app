@@ -4,7 +4,7 @@ import nativeConfig from '../../google-services.json'
 /**
  * App Check enforcement for the district API.
  *
- * The phone sends a short-lived App Check token in `X-Firebase-AppCheck` on
+ * The device sends a short-lived App Check token in `X-Firebase-AppCheck` on
  * sync and escalation calls. The token is a JWT signed by Google, so it can be
  * verified without a service account: signature against the public JWKS, then
  * issuer (`firebaseappcheck.googleapis.com/<project number>`) and audience

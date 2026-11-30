@@ -26,6 +26,7 @@ export type IconName =
   | 'user'
   | 'search'
   | 'message'
+  | 'video'
   | 'key'
   | 'menu'
   | 'globe'
@@ -35,6 +36,7 @@ const PATHS: Record<IconName, ReactNode> = {
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   globe: <><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.4 2.4 3.6 5.3 3.6 8.5s-1.2 6.1-3.6 8.5c-2.4-2.4-3.6-5.3-3.6-8.5S9.6 5.9 12 3.5z" /></>,
   message: <path d="M20 11.5a7.5 7.5 0 0 1-8 7.5 9 9 0 0 1-3.4-.6L4 20l1.2-3.8A7 7 0 0 1 4 12a7.5 7.5 0 0 1 8-7.5 7.5 7.5 0 0 1 8 7zm-11 0h6" />,
+  video: <><rect x="3" y="6.5" width="12" height="11" rx="2.5" /><path d="m15 11 4.4-2.5a.7.7 0 0 1 1.1.6v5.8a.7.7 0 0 1-1.1.6L15 13" /></>,
   search: <><circle cx="10.5" cy="10.5" r="5.5" /><path d="m15 15 4 4" /></>,
   home: <path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z" />,
   sync: (

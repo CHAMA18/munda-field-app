@@ -3,7 +3,7 @@ import type { Household, ScheduledVisit, SecondOpinion } from '../types'
 /**
  * Shapes shared by the district Worker and the clinic inbox screen.
  *
- * The inbox is the receiving half of the handoff: the queue the phone syncs
+ * The inbox is the receiving half of the handoff: the queue the device syncs
  * into, plus what the triage desk has done about each item.
  */
 
@@ -145,6 +145,21 @@ export interface ClinicTeam {
   accounts: ClinicTeamMember[]
 }
 
+export interface RoundDownload {
+  at: string
+  /** The version of the round the device received, or null when it had none. */
+  roundUpdatedAt: string | null
+}
+
+export interface RoundRevisionSummary {
+  revision: number
+  at: string
+  by: string
+  action: 'save' | 'restore'
+  households: number
+  visits: number
+}
+
 export interface ClinicRound {
   clinicId: string
   workerId: string
@@ -153,6 +168,7 @@ export interface ClinicRound {
   schedule: ScheduledVisit[]
   updatedAt: string | null
   updatedBy: string | null
+  lastDownload: RoundDownload | null
 }
 
 /** The roster with revocation state, for the desk's setup surface. */
@@ -186,7 +202,7 @@ export async function fetchClinicRound(idToken: string, workerId: string): Promi
   return (await response.json()) as ClinicRound
 }
 
-/** Replace one worker's round. The worker's phone picks it up at its next sync. */
+/** Replace one worker's round. The worker's device picks it up at its next sync. */
 export async function saveClinicRound(
   idToken: string,
   workerId: string,
@@ -199,6 +215,34 @@ export async function saveClinicRound(
   })
   if (!response.ok) throw await failure(response, 'Round could not be saved')
   return (await response.json()) as { updatedAt: string }
+}
+
+/** Past rounds, newest first, so a bad push can be undone. */
+export async function fetchClinicRoundHistory(
+  idToken: string,
+  workerId: string,
+): Promise<{ revisions: RoundRevisionSummary[] }> {
+  const response = await fetch(`/api/clinic/round/history?workerId=${encodeURIComponent(workerId)}`, {
+    headers: await deskHeaders(idToken, { accept: 'application/json' }),
+  })
+  if (!response.ok) throw await failure(response, 'Round history unavailable')
+  return (await response.json()) as { revisions: RoundRevisionSummary[] }
+}
+
+/** Write an earlier revision back as the current round. */
+export async function restoreClinicRound(
+  idToken: string,
+  workerId: string,
+  revision: number,
+  expectedUpdatedAt: string | null,
+): Promise<{ updatedAt: string; households: number; schedule: number }> {
+  const response = await fetch('/api/clinic/round/restore', {
+    method: 'POST',
+    headers: await deskHeaders(idToken, { 'content-type': 'application/json' }),
+    body: JSON.stringify({ workerId, revision, expectedUpdatedAt }),
+  })
+  if (!response.ok) throw await failure(response, 'Round could not be restored')
+  return (await response.json()) as { updatedAt: string; households: number; schedule: number }
 }
 
 export async function fetchClinicQueue(idToken: string): Promise<ClinicQueue> {

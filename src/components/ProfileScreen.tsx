@@ -9,7 +9,7 @@ import { DEFAULT_LOCALE, localeLabel, t } from '../lib/i18n'
 import { LanguagePicker } from './LanguagePicker'
 
 /**
- * The profile: who this phone works for, what it is holding, and the three
+ * The profile: who this device works for, what it is holding, and the three
  * ways out. It is the account surface the sidebar footer hints at, with room
  * for the details a worker or a supervisor may need to read aloud: the worker
  * code, the clinic, the session, the pack that is speaking, and the state of
@@ -88,7 +88,7 @@ export function ProfileScreen({ onOpenSync }: { onOpenSync: () => void }) {
       return
     }
     closePasscode()
-    setPinNote('Field passcode changed. The record was re-encrypted on this phone.')
+    setPinNote('Field passcode changed. The record was re-encrypted on this device.')
     showToast('Field passcode changed.', 'ok')
   }
 
@@ -143,7 +143,7 @@ export function ProfileScreen({ onOpenSync }: { onOpenSync: () => void }) {
       {!worker && (
         <section className="card profile-callout">
           <p className="eyebrow">Account only</p>
-          <h3>This phone is signed in, but the round is not here yet.</h3>
+          <h3>This device is signed in, but the round is not here yet.</h3>
           <p className="hint">
             The session opens offline with its passcode. The district still has to send the worker
             profile, the clinic and the round — that happens at the morning sync.
@@ -178,7 +178,7 @@ export function ProfileScreen({ onOpenSync }: { onOpenSync: () => void }) {
             <dt>Clinic</dt>
             <dd>
               {worker?.clinicName ?? 'Not loaded yet'}
-              <span>{worker?.district ?? 'The district confirms who this phone works for'}</span>
+              <span>{worker?.district ?? 'The district confirms who this device works for'}</span>
             </dd>
           </div>
           <div>
@@ -187,17 +187,17 @@ export function ProfileScreen({ onOpenSync }: { onOpenSync: () => void }) {
               {session ? clock(session.signedInAt) : '—'}
               <span>
                 {session
-                  ? `Opened ${relative(session.signedInAt)} on this phone`
-                  : 'No session on this phone'}
+                  ? `Opened ${relative(session.signedInAt)} on this device`
+                  : 'No session on this device'}
               </span>
             </dd>
           </div>
         </dl>
       </section>
 
-      <section className="profile-section" aria-label="Today on this phone">
+      <section className="profile-section" aria-label="Today on this device">
         <header className="section-head">
-          <h2>Today on this phone</h2>
+          <h2>Today on this device</h2>
           <span className={`chip chip--xs ${waiting > 0 ? 'chip--warn' : 'chip--ok'}`}>
             {waiting > 0 ? `${waiting} waiting` : counts.rejected ? `${counts.rejected} refused` : counts.drafts ? `${counts.drafts} draft visits` : 'No uploads waiting'}
           </span>
@@ -225,7 +225,7 @@ export function ProfileScreen({ onOpenSync }: { onOpenSync: () => void }) {
         </div>
       </section>
 
-      <section className="profile-section" aria-label="The record on this phone">
+      <section className="profile-section" aria-label="The record on this device">
         <header className="section-head">
           <h2>The record</h2>
           <span className="chip chip--ok chip--xs">
@@ -238,14 +238,14 @@ export function ProfileScreen({ onOpenSync }: { onOpenSync: () => void }) {
               <strong>
                 Protocol {protocol.version} · {protocol.rules.length} rules
               </strong>
-              <span>Everything on this phone is governed by this pack, including offline.</span>
+              <span>Everything on this device is governed by this pack, including offline.</span>
             </span>
             <span className="chip chip--neutral chip--xs">{shortDate(protocol.publishedAt)}</span>
           </div>
           <PackProvenanceLine pack={protocol} />
           <div className="profile-row">
             <span className="profile-row-main">
-              <strong>On this phone</strong>
+              <strong>On this device</strong>
               <span>
                 {visits.length} visit{visits.length === 1 ? '' : 's'} · {referrals.length} referral
                 {referrals.length === 1 ? '' : 's'} · {escalations.length} second opinion
@@ -260,7 +260,7 @@ export function ProfileScreen({ onOpenSync }: { onOpenSync: () => void }) {
               <span>
                 {lastSyncAt
                   ? `${relative(lastSyncAt)} · ${clock(lastSyncAt)}`
-                  : 'Not yet today — the queue is safe on this phone'}
+                  : 'Not yet today — the queue is safe on this device'}
               </span>
             </span>
             <span className={`chip chip--xs ${signal === 'online' ? 'chip--info' : 'chip--neutral'}`}>
@@ -298,13 +298,13 @@ export function ProfileScreen({ onOpenSync }: { onOpenSync: () => void }) {
         </div>
       </section>
 
-      <section className="profile-section" aria-label="This phone and its passcode">
+      <section className="profile-section" aria-label="This device and its passcode">
         <header className="section-head">
-          <h2>This phone</h2>
+          <h2>This device</h2>
           <span className="chip chip--neutral chip--xs">Field passcode</span>
         </header>
         <p className="profile-lede">
-          The four digits you chose on this phone derive the key for its records. They are never
+          The four digits you chose on this device derive the key for its records. They are never
           stored or sent, so the passcode works with no signal — and a wrong one cannot open the
           record.
         </p>
@@ -327,7 +327,7 @@ export function ProfileScreen({ onOpenSync }: { onOpenSync: () => void }) {
             <p className="profile-form-title">Change the field passcode</p>
             <p className="hint">
               The current passcode opens the record, then everything is re-encrypted under the new
-              one. Nothing leaves this phone.
+              one. Nothing leaves this device.
             </p>
             <div className="profile-form-grid">
               <label>
@@ -407,7 +407,7 @@ export function ProfileScreen({ onOpenSync }: { onOpenSync: () => void }) {
             className="btn btn--danger profile-wipe"
             onClick={() => setConfirm('wipe')}
           >
-            <Icon name="offline" size={15} /> Wipe this phone
+            <Icon name="offline" size={15} /> Wipe this device
           </button>
         </div>
 
@@ -417,12 +417,12 @@ export function ProfileScreen({ onOpenSync }: { onOpenSync: () => void }) {
             role="alertdialog"
             aria-label={confirm === 'wipe' ? 'Confirm wipe' : 'Confirm sign out'}
           >
-            <strong>{confirm === 'wipe' ? 'Wipe this phone?' : 'Sign out of this phone?'}</strong>
+            <strong>{confirm === 'wipe' ? 'Wipe this device?' : 'Sign out of this device?'}</strong>
             <p>
               {confirm === 'wipe'
-                ? 'Deletes the encrypted records and their salt from this device, then reloads into a fresh phone. What already reached the district stays at the clinic. This cannot be undone.'
+                ? 'Deletes the encrypted records and their salt from this device, then reloads into a fresh device. What already reached the district stays at the clinic. This cannot be undone.'
                 : waiting > 0
-                  ? `${waiting} item${waiting === 1 ? ' is' : 's are'} still waiting for signal. They stay on this phone, encrypted, and only this passcode opens them again. The district session ends now.`
+                  ? `${waiting} item${waiting === 1 ? ' is' : 's are'} still waiting for signal. They stay on this device, encrypted, and only this passcode opens them again. The district session ends now.`
                   : 'The district session ends and the key is dropped. The records stay here, encrypted, until the next sign-in and passcode.'}
             </p>
             {confirm === 'wipe' && (waiting > 0 || counts.rejected > 0 || counts.drafts > 0) && (
@@ -443,7 +443,7 @@ export function ProfileScreen({ onOpenSync }: { onOpenSync: () => void }) {
                   }
                 }}
               >
-                {confirm === 'wipe' ? 'Wipe this phone' : 'Sign out'}
+                {confirm === 'wipe' ? 'Wipe this device' : 'Sign out'}
               </button>
             </div>
           </div>
@@ -451,12 +451,12 @@ export function ProfileScreen({ onOpenSync }: { onOpenSync: () => void }) {
 
         <p className="hint">
           Lock keeps the session and drops the key. Sign out ends the district session. Wiping
-          deletes the phone’s copy — synced records are untouched at the clinic.
+          deletes the device’s copy — synced records are untouched at the clinic.
         </p>
       </section>
 
       <p className="screen-foot-note">
-        <Icon name="shield" size={14} /> The district decides who this phone works for and what
+        <Icon name="shield" size={14} /> The district decides who this device works for and what
         round it carries. Your name, clinic and code are read back from that profile, never typed
         here.
       </p>

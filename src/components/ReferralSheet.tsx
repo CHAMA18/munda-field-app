@@ -101,7 +101,7 @@ export function ReferralSheet({ visitId, onClose }: { visitId: string; onClose: 
                   ? 'Received by the clinic'
                   : referral.status === 'sending'
                     ? 'Sending…'
-                    : 'Queued on this phone'}
+                    : 'Queued on this device'}
               </strong>
               <span>
                 {referral.status === 'received'
@@ -112,7 +112,7 @@ export function ReferralSheet({ visitId, onClose }: { visitId: string; onClose: 
           </div>
         ) : (
           <p className="hint hint--boxed">
-            <Icon name="offline" size={14} /> The referral waits on this phone with its timestamp
+            <Icon name="offline" size={14} /> The referral waits on this device with its timestamp
             and the sign that triggered it. Nothing is lost if the walk takes all morning.
           </p>
         )}

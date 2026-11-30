@@ -1,11 +1,11 @@
 import { firebaseApp } from './firebase'
 
 /**
- * The protocol version the district wants on phones, published in Firebase
+ * The protocol version the district wants on devices, published in Firebase
  * Remote Config.
  *
  * The parameter is `protocol_pack_version` and its value is a pack version this
- * Worker ships (`v1`, `v2`, ...). A phone asks the Worker for exactly that pack;
+ * Worker ships (`v1`, `v2`, ...). A device asks the Worker for exactly that pack;
  * if the value is missing or names a pack the Worker does not have, the Worker
  * serves its latest, so a bad config cannot leave a worker without guidance.
  *
@@ -15,7 +15,7 @@ import { firebaseApp } from './firebase'
 
 export const PROTOCOL_VERSION_PARAM = 'protocol_pack_version'
 
-/** A slow Remote Config fetch must not hold up the morning list on a phone. */
+/** A slow Remote Config fetch must not hold up the morning list on a device. */
 const FETCH_TIMEOUT_MS = 4000
 
 export async function remoteProtocolVersion(): Promise<string | null> {

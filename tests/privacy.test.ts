@@ -97,6 +97,23 @@ describe('the sync payload carries no household identity', () => {
     }
   })
 
+  test('an unassigned visit travels as a flag, never as a name', () => {
+    const walkInPayload = buildSyncPayload({
+      workerId: WORKER.id,
+      clinicId: WORKER.clinicId,
+      batchId: 'batch-privacy-walkin',
+      clientTime: '2026-11-26T08:30:00.000Z',
+      visits: [{ ...visit, id: 'visit-privacy-walkin', walkIn: true }],
+      referrals: [],
+      escalations: [],
+    })
+    expect(walkInPayload.visits[0].walkIn).toBe(true)
+    expect(Object.keys(walkInPayload.visits[0])).not.toContain('label')
+    expect(Object.keys(walkInPayload.visits[0])).not.toContain('village')
+    // A visit on the round says nothing extra.
+    expect(payload.visits[0].walkIn).toBeUndefined()
+  })
+
   test('the household id is the only household reference that travels', () => {
     expect(payload.visits[0].householdId).toBe(household.id)
     expect(payload.referrals[0].householdId).toBe(household.id)

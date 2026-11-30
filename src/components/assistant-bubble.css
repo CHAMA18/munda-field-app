@@ -32,8 +32,8 @@
 
 .assistant-bubble--open,
 .assistant-bubble--open:hover {
-  background: var(--clay);
-  color: #fff;
+  background: var(--clay-solid);
+  color: var(--on-clay);
 }
 
 /* The field app keeps a bottom tab bar below 1100px. */
@@ -64,13 +64,16 @@
   box-shadow: 0 26px 60px -30px rgba(36, 26, 18, 0.75);
 }
 
+/* On a desk the field bubble sits on the bottom edge; on a phone it clears the
+   tab bar. Keyed off the device: a handheld in landscape is wider than 900px
+   and would otherwise land on its own tab bar. */
 @media (min-width: 900px) {
-  .assistant-bubble[data-surface='field'],
-  .assistant-bubble-panel[data-surface='field'] {
+  html[data-device='web'] .assistant-bubble[data-surface='field'],
+  html[data-device='web'] .assistant-bubble-panel[data-surface='field'] {
     bottom: calc(16px + env(safe-area-inset-bottom));
   }
 
-  .assistant-bubble-panel[data-surface='field'] {
+  html[data-device='web'] .assistant-bubble-panel[data-surface='field'] {
     bottom: calc(76px + env(safe-area-inset-bottom));
   }
 }

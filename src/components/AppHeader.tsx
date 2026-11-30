@@ -3,13 +3,7 @@ import { dayLabel } from '../lib/time'
 import { t } from '../lib/i18n'
 import { Icon } from './Icon'
 
-export function AppHeader({
-  onOpenNav,
-  menuRef,
-}: {
-  onOpenNav: () => void
-  menuRef: (element: HTMLButtonElement | null) => void
-}) {
+export function AppHeader({ onOpenNav }: { onOpenNav: () => void }) {
   const worker = useApp((state) => state.worker)
   const session = useApp((state) => state.session)
   const signal = useApp((state) => state.signal)
@@ -17,9 +11,8 @@ export function AppHeader({
 
   return (
     <header className="app-header">
-      {/* Phones only: the six-section drawer the tab bar no longer crowds. */}
+      {/* Narrow screens only: the six-section drawer the tab bar no longer crowds. */}
       <button
-        ref={menuRef}
         type="button"
         className="hdr-menu"
         onClick={onOpenNav}
@@ -48,7 +41,7 @@ export function AppHeader({
         className={`signal-pill ${signal === 'online' ? 'signal-pill--on' : 'signal-pill--off'}`}
         role="status"
         aria-live="polite"
-        title="This phone's own connection. Records are saved here either way."
+        title="This device's own connection. Records are saved here either way."
       >
         <span className="signal-dot" />
         <span lang={language}>{t(language, signal === 'online' ? 'common.online' : 'common.offline')}</span>

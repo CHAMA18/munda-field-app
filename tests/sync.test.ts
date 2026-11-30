@@ -123,6 +123,33 @@ describe('what is still pending', () => {
   })
 })
 
+test('an unassigned visit survives a new round until the district has it', () => {
+  const at = '2026-11-26T09:00:00.000Z'
+  const draft = visit({ id: 'walk-in-draft', householdId: 'walk-in-home', walkIn: true })
+  const recorded = visit({
+    id: 'walk-in-done', householdId: 'walk-in-home', walkIn: true, completedAt: at, answers: { ageDays: 2 },
+  })
+  const delivered = visit({
+    id: 'walk-in-sent', householdId: 'walk-in-home', walkIn: true, completedAt: at, syncedAt: at,
+  })
+  const yesterday = visit({
+    id: 'walk-in-yesterday', householdId: 'walk-in-home', walkIn: true,
+    completedAt: '2026-11-25T09:00:00.000Z', syncedAt: '2026-11-25T09:30:00.000Z',
+  })
+  const next = { households: [], schedule: [] } satisfies Parameters<typeof mergeRound>[1]
+
+  const merged = mergeRound(
+    { visits: [draft, recorded, delivered, yesterday], households: [] }, next, new Set(), at,
+  )
+  // The round has no slot for any of them, so retention is the only reason
+  // they are still on the phone. A walk-in delivered today stays for the rest
+  // of the day; yesterday's retires with the round it arrived under.
+  expect(merged.visits).toContain(draft)
+  expect(merged.visits).toContain(recorded)
+  expect(merged.visits).toContain(delivered)
+  expect(merged.visits).not.toContain(yesterday)
+})
+
 test('replacing a round keeps drafts, refused visits and linked cases without reassigning their records', () => {
   const at = '2026-11-26T09:00:00.000Z'
   const draft = visit({ id: 'old-draft', answers: { ageDays: 2 } })
@@ -145,4 +172,37 @@ test('replacing a round keeps drafts, refused visits and linked cases without re
   expect(merged.schedule[0].id).not.toBe(refused.id)
   expect(merged.visits[0].householdId).toBe('new-home')
   expect(mergeRound(merged, next, links, at).schedule).toEqual(merged.schedule)
+})
+
+test('a replacement round that removes a household keeps an unsynced visit to it', () => {
+  const at = '2026-11-26T09:00:00.000Z'
+  // The district replaced the round while this visit was only on the phone: the
+  // household is gone from the new schedule, but the work was already done.
+  const done = visit({
+    id: 'done-today', householdId: 'H-removed', completedAt: at, answers: { ageDays: 2 },
+  })
+  const sent = visit({
+    id: 'sent-today', householdId: 'H-removed', completedAt: at, syncedAt: at,
+  })
+  const next = {
+    households: [{ id: 'H-kept', label: 'Kept', head: 'Head', village: 'V', houseNo: '', distanceKm: 1, lat: 1, lng: 1, phoneTail: '', summary: '', landmark: '' }],
+    schedule: [{ id: 'v-new', householdId: 'H-kept', reason: 'anc' as const, time: '08:00', priority: 'routine' as const }],
+  } satisfies Parameters<typeof mergeRound>[1]
+
+  const merged = mergeRound(
+    {
+      visits: [done, sent],
+      households: [{ id: 'H-removed', label: 'Removed', head: 'Head', village: 'V', houseNo: '', distanceKm: 1, lat: 1, lng: 1, phoneTail: '', summary: '', landmark: '' }],
+    },
+    next,
+    new Set(),
+    at,
+  )
+
+  // The completed visit stays so its outbox entry can still be uploaded, and the
+  // household it names is kept beside it because the visit needs a name to show.
+  expect(merged.visits.map((row) => row.id)).toContain('done-today')
+  expect(merged.visits.map((row) => row.id)).not.toContain('sent-today')
+  expect(merged.households.map((row) => row.id)).toContain('H-removed')
+  expect(merged.households.map((row) => row.id)).toContain('H-kept')
 })

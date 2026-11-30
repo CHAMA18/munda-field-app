@@ -12,6 +12,7 @@
     "test:e2e": "playwright test",
     "sign": "bun scripts/sign-pack.ts",
     "smoke:napster": "bun scripts/smoke-napster-proxy.ts",
+    "knowledge:attach": "bun scripts/attach-assistant-knowledge.ts",
     "preview": "vite preview --host localhost",
     "native:build": "vite build --mode native && node scripts/prepare-native.mjs",
     "native:sync": "bun run native:build && cap sync",

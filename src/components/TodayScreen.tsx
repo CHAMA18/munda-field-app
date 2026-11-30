@@ -1,8 +1,11 @@
+import { useState } from 'react'
 import { useApp, useCounts } from '../store'
 import { REASON_LABEL } from '../data/labels'
 import { clock, durationLabel, relative } from '../lib/time'
 import { useOfflineReadiness } from './OfflineReadiness'
 import { Icon } from './Icon'
+import { WalkInSheet } from './WalkInSheet'
+import type { Household, Referral, VisitRecord } from '../types'
 
 export function TodayScreen({
   onOpenVisit,
@@ -11,6 +14,7 @@ export function TodayScreen({
   onOpenVisit: (id: string) => void
   onOpenSync: () => void
 }) {
+  const [walkInOpen, setWalkInOpen] = useState(false)
   const visits = useApp((state) => state.visits)
   const households = useApp((state) => state.households)
   const referrals = useApp((state) => state.referrals)
@@ -27,6 +31,13 @@ export function TodayScreen({
   const timeById = new Map(schedule.map((entry) => [entry.id, entry.time]))
   const rows = visits.flatMap((visit) => {
     if (!timeById.has(visit.id)) return []
+    const household = householdsById.get(visit.householdId)
+    return household ? [{ visit, household }] : []
+  })
+  // A walk-in has no slot in the schedule, so it is listed on its own and never
+  // counted as part of the district's round.
+  const walkInRows = visits.flatMap((visit) => {
+    if (!visit.walkIn) return []
     const household = householdsById.get(visit.householdId)
     return household ? [{ visit, household }] : []
   })
@@ -55,7 +66,7 @@ export function TodayScreen({
         </div>
         <p className="hero-sub">
           {rows.length === 0 ? (
-            'No homes are assigned to this phone yet. Run a morning sync to pull the round.'
+            'No homes are assigned to this device yet. Run a morning sync to pull the round.'
           ) : (
             <>
               {villages.length} villages <span className="dot-sep">·</span> furthest{' '}
@@ -78,7 +89,7 @@ export function TodayScreen({
         <div className="card-head">
           <p className="eyebrow">Before you leave</p>
           <span className={`chip chip--${syncing ? 'info' : 'ok'}`}>
-            {syncing ? 'Working…' : 'On this phone'}
+            {syncing ? 'Working…' : 'On this device'}
           </span>
         </div>
         <ul className="brief-rows">
@@ -123,10 +134,14 @@ export function TodayScreen({
         <Icon name="chevron" size={16} />
       </button>
 
+      <button className="btn btn--outline btn--full walkin-cta" onClick={() => setWalkInOpen(true)}>
+        <Icon name="plus" size={16} /> Log a visit not on the round
+      </button>
+
       {rows.length === 0 && (
         <p className="empty">
           The district has not assigned a round to this worker. Run the morning sync above to pull
-          it; until then there is nothing to visit.
+          it. You can still log a visit you made today with the button above.
         </p>
       )}
 
@@ -150,70 +165,122 @@ export function TodayScreen({
             </header>
 
             <div className="visit-list">
-              {villageRows.map(({ visit, household }) => {
-                const referral = referrals.find((row) => row.visitId === visit.id)
-                const done = Boolean(visit.completedAt)
-                const touched = Object.keys(visit.answers).length > 0
-                const dangerDraft =
-                  !done && touched && visit.guidance.some((item) => item.referral)
-
-                const status = referral
-                  ? referral.status === 'received'
-                    ? 'Referral received'
-                    : 'Referral queued'
-                  : done
-                    ? 'Recorded'
-                    : dangerDraft
-                      ? 'Danger sign'
-                      : touched
-                        ? 'In progress'
-                        : 'Not started'
-                const tone = referral
-                  ? referral.status === 'received'
-                    ? 'ok'
-                    : 'warn'
-                  : done
-                    ? 'ok'
-                    : dangerDraft
-                      ? 'danger'
-                      : 'neutral'
-
-                return (
-                  <button
-                    className={`visit-card${done ? ' visit-card--done' : ''}`}
-                    key={visit.id}
-                    onClick={() => onOpenVisit(visit.id)}
-                  >
-                    <span className="visit-time">
-                      {timeById.get(visit.id) ?? clock(visit.startedAt)}
-                      <span className="visit-dot" />
-                    </span>
-                    <span className="visit-main">
-                      <span className="visit-top">
-                        <span className={`reason reason--${visit.reason}`}>
-                          {REASON_LABEL[visit.reason]}
-                        </span>
-                        <span className={`chip chip--${tone} chip--xs`}>{status}</span>
-                      </span>
-                      <span className="visit-name">{household.label}</span>
-                      <span className="visit-meta">
-                        {household.childAge ?? household.summary.split('·')[0]} · H-
-                        {household.houseNo.replace('H-', '')} · {household.distanceKm} km
-                      </span>
-                    </span>
-                    <Icon name="chevron" size={16} className="visit-chevron" />
-                  </button>
-                )
-              })}
+              {villageRows.map(({ visit, household }) => (
+                <VisitCard
+                  key={visit.id}
+                  visit={visit}
+                  household={household}
+                  time={timeById.get(visit.id) ?? clock(visit.startedAt)}
+                  referral={referrals.find((row) => row.visitId === visit.id)}
+                  onOpen={onOpenVisit}
+                />
+              ))}
             </div>
           </section>
         )
       })}
 
+      {walkInRows.length > 0 && (
+        <section className="village" aria-label="Not on the round">
+          <header className="village-head">
+            <div>
+              <h2>Not on the round</h2>
+              <p>Added on this device · syncs with the same receipt</p>
+            </div>
+            <span className="village-count">{walkInRows.length}</span>
+          </header>
+
+          <div className="visit-list">
+            {walkInRows
+              .slice()
+              .sort((a, b) => a.visit.startedAt.localeCompare(b.visit.startedAt))
+              .map(({ visit, household }) => (
+                <VisitCard
+                  key={visit.id}
+                  visit={visit}
+                  household={household}
+                  time={clock(visit.startedAt)}
+                  referral={referrals.find((row) => row.visitId === visit.id)}
+                  onOpen={onOpenVisit}
+                />
+              ))}
+          </div>
+        </section>
+      )}
+
       <p className="screen-foot-note">
-        <Icon name="offline" size={14} /> All records stay on this phone until you sync. Guidance
+        <Icon name="offline" size={14} /> All records stay on this device until you sync. Guidance
         comes from the protocol pack, not from a live connection.
       </p>
+
+      {walkInOpen && (
+        <WalkInSheet onClose={() => setWalkInOpen(false)} onOpenVisit={onOpenVisit} />
+      )}
     </div>
+  )
+}
+
+function VisitCard({
+  visit,
+  household,
+  time,
+  referral,
+  onOpen,
+}: {
+  visit: VisitRecord
+  household: Household
+  time: string
+  referral: Referral | undefined
+  onOpen: (id: string) => void
+}) {
+  const done = Boolean(visit.completedAt)
+  const touched = Object.keys(visit.answers).length > 0
+  const dangerDraft = !done && touched && visit.guidance.some((item) => item.referral)
+
+  const status = referral
+    ? referral.status === 'received'
+      ? 'Referral received'
+      : 'Referral queued'
+    : done
+      ? 'Recorded'
+      : dangerDraft
+        ? 'Danger sign'
+        : touched
+          ? 'In progress'
+          : 'Not started'
+  const tone = referral
+    ? referral.status === 'received'
+      ? 'ok'
+      : 'warn'
+    : done
+      ? 'ok'
+      : dangerDraft
+        ? 'danger'
+        : 'neutral'
+
+  return (
+    <button
+      className={`visit-card${done ? ' visit-card--done' : ''}${visit.walkIn ? ' visit-card--walkin' : ''}`}
+      onClick={() => onOpen(visit.id)}
+    >
+      <span className="visit-time">
+        {time}
+        <span className="visit-dot" />
+      </span>
+      <span className="visit-main">
+        <span className="visit-top">
+          <span className={`reason reason--${visit.reason}`}>{REASON_LABEL[visit.reason]}</span>
+          {visit.walkIn && <span className="chip chip--info chip--xs">Walk-in</span>}
+          <span className={`chip chip--${tone} chip--xs`}>{status}</span>
+        </span>
+        <span className="visit-name">{household.label}</span>
+        <span className="visit-meta">
+          {visit.walkIn
+            ? `${household.village} · not on the district round`
+            : `${household.childAge ?? household.summary.split('·')[0]} · H-${household.houseNo.replace('H-', '')} · ${household.distanceKm} km`}
+        </span>
+      </span>
+      <Icon name="chevron" size={16} className="visit-chevron" />
+    </button>
   )
 }

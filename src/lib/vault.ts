@@ -6,7 +6,7 @@ import { del, get, set } from 'idb-keyval'
  * Everything the app stores about households, visits and referrals lives in one
  * IndexedDB record. That record is encrypted with AES-256-GCM under a key
  * derived from the field passcode (PBKDF2-SHA-256). The passcode is never
- * stored, and the salt is random per phone, so a lost phone yields ciphertext
+ * stored, and the salt is random per device, so a lost device yields ciphertext
  * and a salt — nothing that opens without the four digits.
  *
  * A four-digit passcode is a weak secret by design here: it is a demo gate, and
@@ -143,7 +143,7 @@ export function parseEnvelope(raw: string | null | undefined): VaultEnvelope | n
 }
 
 /* ---------------------------------------------------------------- */
-/*  Phone state                                                      */
+/*  Device state                                                      */
 /* ---------------------------------------------------------------- */
 
 let key: CryptoKey | null = null
@@ -170,14 +170,14 @@ const readMeta = async (name: string): Promise<VaultMeta | null> => {
   return null
 }
 
-/** Is there already a record on this phone (encrypted or from an older build)? */
+/** Is there already a record on this device (encrypted or from an older build)? */
 export async function vaultExists(name: string): Promise<boolean> {
   const raw = await get(name)
   return Boolean(raw)
 }
 
 export interface UnlockResult {
-  /** Something is stored on the phone. */
+  /** Something is stored on the device. */
   hasData: boolean
   /** Stored in the clear by an older build; it is encrypted on the next save. */
   legacy: boolean
@@ -186,7 +186,7 @@ export interface UnlockResult {
 }
 
 /**
- * Derives the phone's key from the passcode and checks it against the stored
+ * Derives the device's key from the passcode and checks it against the stored
  * record. A wrong passcode cannot decrypt the record, so this is also the
  * passcode check.
  */
@@ -224,7 +224,7 @@ export interface RekeyResult {
 }
 
 /**
- * Re-encrypts the phone's record under a new passcode. The current passcode is
+ * Re-encrypts the device's record under a new passcode. The current passcode is
  * required because it is the only thing that can open the existing ciphertext;
  * nothing is changed if it does not decrypt.
  */

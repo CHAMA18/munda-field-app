@@ -113,33 +113,6 @@
 }
 
 /* The desk gate: staff-only, so it is its own small screen. */
-.clinic-gate {
-  min-height: 100dvh;
-  display: grid;
-  place-items: center;
-  padding: 24px 18px;
-}
-
-.clinic-gate-card {
-  width: min(430px, 100%);
-  padding: 26px 24px 24px;
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  background: var(--paper);
-  box-shadow: var(--shadow-md);
-}
-
-.clinic-gate-title {
-  margin: 6px 0 8px;
-  font-family: var(--serif);
-  font-size: 30px;
-  line-height: 1.08;
-  letter-spacing: -0.02em;
-}
-
-.clinic-gate-card .clinic-lede {
-  margin-bottom: 6px;
-}
 
 .clinic-demo {
   display: block;
@@ -560,59 +533,100 @@
   color: var(--ink-3);
 }
 
-@media (max-width: 780px) {
-  .clinic-top {
-    flex-wrap: wrap;
-    padding-inline: 16px;
+/* The clinic desk is laid out for the device, not the window: the same rules
+   apply to a handheld in landscape (src/lib/device.ts). */
+/* The sections drawer is a phone control; a desk has the row in view. */
+.clinic-menu {
+  display: none;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--card);
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+html[data-device='phone'] .clinic-menu {
+  display: grid;
+}
+
+html[data-device='phone'] .clinic-top {
+  flex-wrap: wrap;
+  padding-inline: 16px;
+}
+
+html[data-device='phone'] .clinic-identity {
+  order: 3;
+  width: 100%;
+  align-items: flex-start;
+}
+
+html[data-device='phone'] .clinic-main {
+  padding: 20px 16px calc(76px + env(safe-area-inset-bottom));
+}
+
+html[data-device='phone'] .clinic-intro {
+  flex-direction: column;
+}
+
+html[data-device='phone'] .clinic-intro h1 {
+  font-size: 26px;
+}
+
+html[data-device='phone'] .clinic-stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+html[data-device='phone'] .clinic-tabs {
+  display: flex;
+  width: 100%;
+}
+
+html[data-device='phone'] .clinic-tabs button {
+  flex: 1;
+  justify-content: center;
+}
+
+html[data-device='phone'] .inbox-card {
+  padding: 15px;
+}
+
+html[data-device='phone'] .inbox-time {
+  margin-left: 0;
+  width: 100%;
+}
+
+html[data-device='phone'] .inbox-facts > div {
+  grid-template-columns: 74px minmax(0, 1fr);
+}
+
+html[data-device='phone'] .inbox-editor-foot {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+/* Narrow phones: the gate card takes the whole width instead of floating in
+   24px of page padding. */
+@media (max-width: 400px) {
+
+
+}
+
+/* A phone in landscape: the desk header and the intro shrink so the queue is
+   visible without scrolling. */
+@media (max-height: 520px) {
+  html[data-device='phone'] .clinic-top {
+    padding-block: 8px;
   }
 
-  .clinic-identity {
-    order: 3;
-    width: 100%;
-    align-items: flex-start;
+  html[data-device='phone'] .clinic-intro h1 {
+    font-size: 20px;
   }
 
-  .clinic-main {
-    padding: 20px 16px calc(76px + env(safe-area-inset-bottom));
-  }
-
-  .clinic-intro {
-    flex-direction: column;
-  }
-
-  .clinic-intro h1 {
-    font-size: 26px;
-  }
-
-  .clinic-stats {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .clinic-tabs {
-    display: flex;
-    width: 100%;
-  }
-
-  .clinic-tabs button {
-    flex: 1;
-    justify-content: center;
-  }
-
-  .inbox-card {
-    padding: 15px;
-  }
-
-  .inbox-time {
-    margin-left: 0;
-    width: 100%;
-  }
-
-  .inbox-facts > div {
-    grid-template-columns: 74px minmax(0, 1fr);
-  }
-
-  .inbox-editor-foot {
-    flex-direction: column;
-    align-items: stretch;
+  html[data-device='phone'] .clinic-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

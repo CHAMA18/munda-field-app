@@ -8,7 +8,7 @@ import { sha256Hex } from './hash'
  * the version, the questions asked and the rules that fire. Names, dates and
  * disclaimers are outside the hash because they are copy, not clinical content.
  *
- * The hash is recomputed from whatever pack is on the phone and compared with
+ * The hash is recomputed from whatever pack is on the device and compared with
  * the signed value on every guidance panel. If they differ, the content was
  * edited after signing and the app says so instead of showing a quiet tick.
  */
@@ -89,11 +89,11 @@ export function clinicalReleaseDigest(pack: ProtocolPack): string {
 }
 
 export interface PackIntegrity {
-  /** Hash of the pack as it sits on this phone. */
+  /** Hash of the pack as it sits on this device. */
   hash: string
   /** Hash the district published with the pack. */
   signedHash: string
-  /** True when the content on the phone is the content that was signed. */
+  /** True when the content on the device is the content that was signed. */
   verified: boolean
 }
 

@@ -14,6 +14,7 @@ import { INITIAL_PACK, isClinicallyReviewed, PACKS } from './data/protocol'
 import { buildCaseSummary, describeAge, evaluateProtocol, referralItems } from './lib/engine'
 import { districtUrl, OfflineError, type OpinionProgress, type ReferralProgress } from './lib/api'
 import { newBatchId, newItemId } from './lib/ids'
+import type { AssistantBrief } from './lib/assistantBrief'
 import {
   attemptAccepted,
   attemptFailed,
@@ -28,6 +29,7 @@ import {
 import type {
   Answers,
   AnswerValue,
+  VisitReason,
   Escalation,
   GuidanceItem,
   Household,
@@ -55,15 +57,25 @@ export const STORAGE_KEY = 'munda-field-v1'
 /**
  * The field passcode. It is not the account: identity comes from the Firebase
  * sign-in at the gate, and this four-digit code only derives the key that
- * encrypts the phone's records — so it works with no signal, and a wrong one
- * cannot open them. A fresh phone has no passcode: the worker chooses one, and
+ * encrypts the device's records — so it works with no signal, and a wrong one
+ * cannot open them. A fresh device has no passcode: the worker chooses one, and
  * the encrypted record is what checks it from then on.
  */
+
+/** What the worker knows when they log a home that is not on the round. */
+export interface WalkInInput {
+  label: string
+  head: string
+  village: string
+  reason: VisitReason
+  childAge?: string
+  summary?: string
+}
 
 export interface Session {
   /** Set once the district has sent this worker's profile. */
   workerId: string
-  /** The account this phone is signed in with, shown until the profile arrives. */
+  /** The account this device is signed in with, shown until the profile arrives. */
   email: string
   signedInAt: string
 }
@@ -72,7 +84,7 @@ export type { Theme } from './lib/theme'
 
 export interface SignInResult {
   ok: boolean
-  /** True when this passcode also created the phone's key and pulled a fresh round. */
+  /** True when this passcode also created the device's key and pulled a fresh round. */
   provisioned: boolean
   reason?: 'bad-pin' | 'unreadable' | 'access'
 }
@@ -121,7 +133,7 @@ interface AppState {
   escalations: Escalation[]
   lastSyncAt: string | null
   scheduleSyncedAt: string | null
-  /** Server time minus phone time at the last response; null until a sync. */
+  /** Server time minus device time at the last response; null until a sync. */
   clockSkewMs: number | null
   syncing: boolean
   log: SyncLogEntry[]
@@ -129,17 +141,22 @@ interface AppState {
 
   setHydrated: () => void
   signIn: (pin: string, user: SignedInUser, access: WorkerAccess | null, languageChoice?: Locale) => Promise<SignInResult>
-  /** Wipes the local vault and reloads into a fresh phone. */
+  /** Wipes the local vault and reloads into a fresh device. */
   resetDevice: () => void
   wipeDevice: () => Promise<void>
   lockDevice: () => void
-  /** Re-keys the phone's record. Returns a message the profile can show. */
+  /** Re-keys the device's record. Returns a message the profile can show. */
   changePasscode: (currentPin: string, nextPin: string) => Promise<{ ok: boolean; message?: string }>
   signOut: () => void
   setSignal: (signal: SignalState) => void
   setAnswer: (visitId: string, field: string, value: AnswerValue) => void
   completeVisit: (visitId: string) => void
   reopenVisit: (visitId: string) => void
+  /**
+   * Start a visit for a household that is not on today's round. Returns the new
+   * visit's id, or null when the device is locked and cannot write a record.
+   */
+  logWalkIn: (input: WalkInInput) => string | null
   createReferral: (visitId: string) => Referral | null
   requestSecondOpinion: (visitId: string) => Escalation | null
   morningSync: () => Promise<void>
@@ -148,6 +165,10 @@ interface AppState {
   applyPendingPack: () => void
   showToast: (text: string, tone?: Toast['tone']) => void
   dismissToast: () => void
+  /** A de-identified question built from a visit, waiting for Munda help. */
+  assistantAsk: AssistantBrief | null
+  askAssistant: (ask: AssistantBrief) => void
+  clearAssistantAsk: () => void
 }
 
 function logEntry(text: string, tone: SyncLogEntry['tone'] = 'info'): SyncLogEntry {
@@ -227,6 +248,7 @@ export const useApp = create<AppState>()(
       syncing: false,
       log: [],
       toast: null,
+      assistantAsk: null,
 
       setHydrated: () => set({ hydrated: true }),
 
@@ -250,7 +272,7 @@ export const useApp = create<AppState>()(
           return { ok: false, provisioned: false, reason: 'access' }
         }
         // Deriving the key is the passcode check: a wrong code cannot open the
-        // record. A phone with no record yet adopts this code.
+        // record. A device with no record yet adopts this code.
         const unlocked = await unlockVault(STORAGE_KEY, pin)
         if (!unlocked.verified) {
           lockVault()
@@ -286,9 +308,9 @@ export const useApp = create<AppState>()(
           log: [
             logEntry(
               provisioned
-                ? 'New local key created. This phone is being provisioned from the district.'
+                ? 'New local key created. This device is being provisioned from the district.'
                 : unlocked.legacy
-                  ? 'Records opened and re-encrypted with this phone key.'
+                  ? 'Records opened and re-encrypted with this device key.'
                   : 'Records opened with the field passcode.',
               'ok',
             ),
@@ -296,7 +318,7 @@ export const useApp = create<AppState>()(
           ].slice(0, 40),
         }))
 
-        // A replacement or wiped phone pulls its round and pack before the round
+        // A replacement or wiped device pulls its round and pack before the round
         // starts. Without signal the shipped pack and list carry the day.
         if (provisioned) {
           try {
@@ -339,13 +361,13 @@ export const useApp = create<AppState>()(
             ok: false,
             message:
               result.reason === 'bad-pin'
-                ? 'That passcode does not open this phone.'
+                ? 'That passcode does not open this device.'
                 : 'The record could not be opened, so nothing was changed.',
           }
         }
         set((state) => ({
           log: [
-            logEntry('Field passcode changed. The record was re-encrypted on this phone.', 'ok'),
+            logEntry('Field passcode changed. The record was re-encrypted on this device.', 'ok'),
             ...state.log,
           ].slice(0, 40),
         }))
@@ -354,7 +376,7 @@ export const useApp = create<AppState>()(
 
       signOut: () => {
         set({ session: null })
-        // Drop the key too: from here the phone holds ciphertext only.
+        // Drop the key too: from here the device holds ciphertext only.
         window.setTimeout(lockVault, 0)
         // Identity ends with the session; local records stay encrypted until the
         // next sign-in and passcode.
@@ -400,13 +422,13 @@ export const useApp = create<AppState>()(
           ),
           log: [
             logEntry(
-              `Visit recorded for ${current.households.find((h) => h.id === visit.householdId)?.label ?? 'household'} — saved on device.`,
+              `${visit.walkIn ? 'Unassigned visit' : 'Visit'} recorded for ${current.households.find((h) => h.id === visit.householdId)?.label ?? 'household'} — saved on device.`,
               'ok',
             ),
             ...current.log,
           ].slice(0, 40),
         }))
-        get().showToast('Visit recorded. It stays on this phone until you sync.', 'ok')
+        get().showToast('Visit recorded. It stays on this device until you sync.', 'ok')
       },
 
       reopenVisit: (visitId) =>
@@ -415,6 +437,58 @@ export const useApp = create<AppState>()(
             visit.id === visitId ? { ...visit, completedAt: undefined } : visit,
           ),
         })),
+
+      logWalkIn: (input) => {
+        const state = get()
+        if (!state.vaultOwner || state.locked) return null
+        const label = input.label.trim()
+        const head = input.head.trim()
+        const village = input.village.trim()
+        if (!label || !head || !village) return null
+
+        const at = now()
+        // The household lives on the device like any other, so the visit sheet,
+        // referrals and the outbox all read it the same way. Distance is 0
+        // because the worker is standing at the door; no landmark was recorded.
+        const household: Household = {
+          id: newItemId('home'),
+          label,
+          head,
+          village,
+          houseNo: '',
+          distanceKm: 0,
+          lat: 0,
+          lng: 0,
+          phoneTail: '',
+          summary: input.summary?.trim() ?? '',
+          childAge: input.childAge?.trim() || undefined,
+          landmark: '',
+        }
+        const visit: VisitRecord = {
+          id: newItemId('visit'),
+          householdId: household.id,
+          reason: input.reason,
+          walkIn: true,
+          answers: {},
+          startedAt: at,
+          updatedAt: at,
+          guidance: [],
+        }
+
+        set((current) => ({
+          households: [...current.households, household],
+          visits: [...current.visits, visit],
+          log: [
+            logEntry(
+              `Unassigned visit added — ${household.label}, ${household.village}. Not on today's round.`,
+              'info',
+            ),
+            ...current.log,
+          ].slice(0, 40),
+        }))
+        get().showToast('Visit added. It syncs like any other record.', 'info')
+        return visit.id
+      },
 
       createReferral: (visitId) => {
         const state = get()
@@ -436,7 +510,9 @@ export const useApp = create<AppState>()(
           householdLabel: household.label,
           village: household.village,
           distanceKm: household.distanceKm,
-          location: `${household.houseNo} · ${household.village} · ${household.landmark}`,
+          location: [household.houseNo, household.village, household.landmark]
+            .filter(Boolean)
+            .join(' · '),
           dangerSign: item.referral.reason,
           urgency: item.referral.urgency,
           note: item.referral.advice,
@@ -492,14 +568,14 @@ export const useApp = create<AppState>()(
           escalations: [escalation, ...current.escalations],
           log: [
             logEntry(
-              `Second opinion queued for ${household.label} — name and phone removed.`,
+              `Second opinion queued for ${household.label} — name and phone number removed.`,
               'info',
             ),
             ...current.log,
           ].slice(0, 40),
         }))
 
-        // Gemini drafts decision support straight away: on the phone when
+        // Gemini drafts decision support straight away: on the device when
         // Chrome can run the on-device model, in the cloud otherwise. The case
         // is still queued for the clinic, and a clinician still decides.
         if (aiEnabled()) {
@@ -521,7 +597,7 @@ export const useApp = create<AppState>()(
               ),
               log: [
                 logEntry(
-                  `Gemini drafted decision support (${opinion.source === 'on-device' ? 'on this phone' : 'in the cloud'}). The clinic still has the case.`,
+                  `Gemini drafted decision support (${opinion.source === 'on-device' ? 'on this device' : 'in the cloud'}). The clinic still has the case.`,
                   'info',
                 ),
                 ...current.log,
@@ -578,7 +654,7 @@ export const useApp = create<AppState>()(
         const owner = state.vaultOwner
         if (state.syncing || !owner || state.locked || !state.session) return
         if (state.signal === 'offline') {
-          get().showToast('No signal here. The list on your phone still works.', 'warn')
+          get().showToast('No signal here. The list on your device still works.', 'warn')
           set((current) => ({
             log: [logEntry('Morning sync skipped — no signal.', 'warn'), ...current.log].slice(0, 40),
           }))
@@ -609,10 +685,10 @@ export const useApp = create<AppState>()(
             scheduleSyncedAt: now(),
           }))
 
-          // Remote Config names the protocol version this phone should run;
+          // Remote Config names the protocol version this device should run;
           // the Worker serves that pack (or its latest if the value is unknown).
           // A failed pack check must not fail the round that just arrived: the
-          // guidance on this phone still works, and the next sync asks again.
+          // guidance on this device still works, and the next sync asks again.
           try {
             const enabledVersion = await remoteProtocolVersion()
             const pack = await syncRequest<{ pack: ProtocolPack; version: string }>(
@@ -648,7 +724,7 @@ export const useApp = create<AppState>()(
             const reason = failureDetail(error, 'no answer from the district')
             set((state) => ({
               log: [
-                logEntry(`Protocol check skipped — ${reason}. The pack on this phone still works.`, 'warn'),
+                logEntry(`Protocol check skipped — ${reason}. The pack on this device still works.`, 'warn'),
                 ...state.log,
               ].slice(0, 40),
             }))
@@ -686,13 +762,13 @@ export const useApp = create<AppState>()(
         if (state.syncing || !owner || state.locked || !state.session) return
         if (!state.worker) {
           get().showToast(
-            'This phone has no district profile yet. Run a morning sync first.',
+            'This device has no district profile yet. Run a morning sync first.',
             'warn',
           )
           return
         }
         if (state.signal === 'offline') {
-          get().showToast('No signal. Queued items are safe on this phone.', 'warn')
+          get().showToast('No signal. Queued items are safe on this device.', 'warn')
           set((current) => ({
             log: [logEntry('Sync skipped — no signal at this point on the route.', 'warn'), ...current.log].slice(0, 40),
           }))
@@ -772,10 +848,10 @@ export const useApp = create<AppState>()(
               ),
             }))
 
-            // Everything that leaves the phone goes through one builder, so a
+            // Everything that leaves the device goes through one builder, so a
             // household name or a village cannot slip into a batch by accident.
             const profile = get().worker
-            if (!profile) throw new Error('This phone has no district profile')
+            if (!profile) throw new Error('This device has no district profile')
             const payload = buildSyncPayload({
               workerId: profile.id,
               clinicId: profile.clinicId,
@@ -1000,14 +1076,16 @@ export const useApp = create<AppState>()(
             ...state.log,
           ].slice(0, 40),
         }))
-        get().showToast(`Protocol ${pendingPack.version} is now on this phone.`, 'ok')
+        get().showToast(`Protocol ${pendingPack.version} is now on this device.`, 'ok')
       },
 
       showToast: (text, tone = 'info') => set({ toast: { id: uid('toast'), text, tone } }),
       dismissToast: () => set({ toast: null }),
+      askAssistant: (ask) => set({ assistantAsk: ask }),
+      clearAssistantAsk: () => set({ assistantAsk: null }),
 
       resetDevice: () => {
-        // Wipe the key and ciphertext first, then reload into a fresh phone. Writing
+        // Wipe the key and ciphertext first, then reload into a fresh device. Writing
         // new state here would race the delete and recreate the old snapshot.
         void wipeVault(STORAGE_KEY).finally(() => window.location.reload())
       },
@@ -1036,7 +1114,7 @@ export const useApp = create<AppState>()(
       }),
       /**
        * The build is the authority for a pack's content and sign-off, not the
-       * snapshot on the phone: a pack written by an older build, or edited in
+       * snapshot on the device: a pack written by an older build, or edited in
        * storage, is replaced by the shipped copy of the same version. Without
        * this, a stale snapshot would render guidance with no provenance.
        */

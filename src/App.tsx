@@ -20,6 +20,7 @@ import { VisitModal } from './components/VisitModal'
 import { AssistantBubble } from './components/AssistantBubble'
 import { Toast } from './components/bits'
 import { Icon } from './components/Icon'
+import { deviceKind } from './lib/device'
 import { t, type MessageKey } from './lib/i18n'
 
 export type Tab = 'dash' | 'today' | 'referrals' | 'sync' | 'pack' | 'profile'
@@ -42,6 +43,8 @@ export default function App() {
   const language = useApp((state) => state.language)
   const setReviewedPacks = useApp((state) => state.setReviewedPacks)
   const vaultOwner = useApp((state) => state.vaultOwner)
+  const assistantAsk = useApp((state) => state.assistantAsk)
+  const clearAssistantAsk = useApp((state) => state.clearAssistantAsk)
   const locked = useApp((state) => state.locked)
   const setHydrated = useApp((state) => state.setHydrated)
   const theme = useApp((state) => state.theme)
@@ -55,8 +58,6 @@ export default function App() {
   const [visitId, setVisitId] = useState<string | null>(null)
   const [navOpen, setNavOpen] = useState(false)
   const screen = useRef<HTMLElement>(null)
-  // A callback ref: the drawer hands focus back to the button it came from.
-  const [menuButton, setMenuButton] = useState<HTMLButtonElement | null>(null)
 
   // Android back walks the tabs you came from; there is no browser history in
   // the installed app to pop. The ref keeps the handler's view current without
@@ -109,7 +110,7 @@ export default function App() {
         !event.altKey &&
         event.key.toLowerCase() === 'b'
       if (!bracket && !commandB) return
-      if (!window.matchMedia('(min-width: 900px)').matches) return
+      if (deviceKind() === 'phone') return
 
       event.preventDefault()
       toggleSidebar()
@@ -167,7 +168,7 @@ export default function App() {
     }
   }, [session, locked, vaultOwner, lockDevice])
 
-  // A phone left open on a desk locks itself after ten minutes without input.
+  // A device left open on a desk locks itself after ten minutes without input.
   // Locking keeps the session and the queue; only the derived key is dropped.
   useEffect(() => {
     if (!session || locked) return
@@ -235,7 +236,7 @@ export default function App() {
       <Sidebar tab={tab} onChange={openTab} rail={rail} onToggleRail={toggleSidebar} />
 
       <div className="phone">
-        <AppHeader onOpenNav={() => setNavOpen(true)} menuRef={setMenuButton} />
+        <AppHeader onOpenNav={() => setNavOpen(true)} />
         <main className="screen" ref={screen}>
           <div className="screen-enter" key={tab}>
             {tab === 'dash' && (
@@ -261,10 +262,7 @@ export default function App() {
         open={navOpen}
         tab={tab}
         onChange={openTab}
-        onClose={() => {
-          setNavOpen(false)
-          menuButton?.focus()
-        }}
+        onClose={() => setNavOpen(false)}
       />
 
       {visitId && <VisitModal visitId={visitId} onClose={() => setVisitId(null)} />}
@@ -273,6 +271,8 @@ export default function App() {
           surface="field"
           uid={vaultOwner.uid}
           onOpenFallback={() => openTab('sync')}
+          seed={assistantAsk}
+          onSeedHandled={clearAssistantAsk}
         />
       )}
       <Toast />

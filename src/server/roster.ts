@@ -21,7 +21,7 @@
  *   }'
  *
  * The email must also exist in the Firebase project's Authentication users:
- * that is the account the phone signs in with. A deployment would store the
+ * that is the account the device signs in with. A deployment would store the
  * same rows in D1 and read them by email, so a new worker is added without a
  * deploy.
  */

@@ -5,6 +5,7 @@ import { describeAge, evaluateProtocol, toneLabel, worstTone } from '../lib/engi
 import { clock, durationLabel } from '../lib/time'
 import type { GuidanceItem as GuidanceItemType, ProtocolPack } from '../types'
 import { useBackHandler } from '../lib/back'
+import { visitAssistantBrief } from '../lib/assistantBrief'
 import { Sheet } from './bits'
 import { PackProvenanceLine } from './PackProvenance'
 import { FieldInput } from './FieldInput'
@@ -36,6 +37,7 @@ export function VisitModal({ visitId, onClose }: { visitId: string; onClose: () 
   const escalation = useApp((state) => state.escalations.find((row) => row.visitId === visitId))
   const setAnswer = useApp((state) => state.setAnswer)
   const completeVisit = useApp((state) => state.completeVisit)
+  const askAssistant = useApp((state) => state.askAssistant)
 
   if (!visit || !household) return null
 
@@ -63,7 +65,8 @@ export function VisitModal({ visitId, onClose }: { visitId: string; onClose: () 
             </p>
             <h2 id="visit-title">{household.label}</h2>
             <p className="sheet-sub">
-              {household.childAge ?? household.summary} <span className="dot-sep">·</span>{' '}
+              {(household.childAge ?? household.summary) || (visit.walkIn ? 'Added on this device' : '')}{' '}
+              <span className="dot-sep">·</span>{' '}
               {describeAge(visit.reason, visit.answers)}
             </p>
           </div>
@@ -73,16 +76,43 @@ export function VisitModal({ visitId, onClose }: { visitId: string; onClose: () 
         </header>
 
         <div className="sheet-body">
-          <div className="landmark">
-            <Icon name="pin" size={16} />
-            <div>
-              <strong>{household.landmark}</strong>
-              <span>
-                {household.distanceKm} km from the clinic <span className="dot-sep">·</span>{' '}
-                {durationLabel(household.distanceKm)}
+          {visit.walkIn && (
+            <div className="receipt receipt--warn">
+              <span className="receipt-icon">
+                <Icon name="pin" size={16} />
               </span>
+              <div>
+                <strong>Not on today's round</strong>
+                <span>
+                  Logged on this device for a walk-in or a home found during the day. It syncs with
+                  its own receipt and reaches the district marked as unassigned.
+                </span>
+              </div>
             </div>
-          </div>
+          )}
+
+          {visit.walkIn ? (
+            <div className="landmark">
+              <Icon name="home" size={16} />
+              <div>
+                <strong>{household.head}</strong>
+                <span>
+                  {household.village} <span className="dot-sep">·</span> entered by you today
+                </span>
+              </div>
+            </div>
+          ) : (
+            <div className="landmark">
+              <Icon name="pin" size={16} />
+              <div>
+                <strong>{household.landmark}</strong>
+                <span>
+                  {household.distanceKm} km from the clinic <span className="dot-sep">·</span>{' '}
+                  {durationLabel(household.distanceKm)}
+                </span>
+              </div>
+            </div>
+          )}
 
           {visit.completedAt && (
             <div className="receipt receipt--ok">
@@ -94,7 +124,7 @@ export function VisitModal({ visitId, onClose }: { visitId: string; onClose: () 
                 <span>
                   {visit.syncedAt
                     ? `Sent to the district at ${clock(visit.syncedAt)}`
-                    : 'Saved on this phone. It uploads at your next signal.'}
+                    : 'Saved on this device. It uploads at your next signal.'}
                 </span>
               </div>
             </div>
@@ -191,6 +221,16 @@ export function VisitModal({ visitId, onClose }: { visitId: string; onClose: () 
               <Icon name="cloud" size={14} />
               Second opinion
             </button>
+            <button
+              className="foot-link"
+              onClick={() => {
+                askAssistant(visitAssistantBrief(protocol, visit, guidance))
+                onClose()
+              }}
+            >
+              <Icon name="message" size={14} />
+              Ask about this visit
+            </button>
           </div>
 
           <div className="foot-actions">
@@ -246,7 +286,7 @@ function GuidanceBlock({
     <section className="guidance">
       <header className="guidance-head">
         <div>
-          <p className="eyebrow">On this phone</p>
+          <p className="eyebrow">On this device</p>
           <h3>Guidance from the pack</h3>
         </div>
         <span className="chip chip--neutral chip--xs">{pack.version}</span>
@@ -255,7 +295,7 @@ function GuidanceBlock({
       {!hasAnswers && (
         <p className="guidance-empty">
           Answer a few questions and the approved steps appear here. No signal needed — the whole
-          pack lives on the phone.
+          pack lives on the device.
         </p>
       )}
 

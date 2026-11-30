@@ -1,0 +1,667 @@
+/* ===============================================================
+   Sign-in gate
+   =============================================================== */
+
+.auth {
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
+}
+
+.auth-story {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 30px;
+  padding: 44px;
+  color: #f6eedd;
+  background: #0b1510 url('/video/dawn-poster.jpg') 54% 46% / cover no-repeat;
+}
+
+.auth-story::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(178deg, rgba(7, 14, 10, 0.74) 0%, rgba(7, 14, 10, 0.4) 40%, rgba(7, 14, 10, 0.92) 100%),
+    linear-gradient(90deg, rgba(7, 14, 10, 0.5), transparent 62%);
+}
+
+.auth-story > * {
+  position: relative;
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.auth-word {
+  font-family: var(--serif);
+  font-size: 27px;
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  color: #faf2e2;
+}
+
+.auth-word span {
+  color: #dd8a63;
+}
+
+.auth-story-copy {
+  margin-top: auto;
+  max-width: 430px;
+}
+
+.auth-eyebrow {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(246, 238, 221, 0.6);
+}
+
+.auth-story-title {
+  margin-top: 12px;
+  font-size: clamp(34px, 3.5vw, 46px);
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  font-weight: 500;
+  color: #fbf3e5;
+}
+
+.auth-story-sub {
+  margin-top: 16px;
+  max-width: 40ch;
+  font-size: 13px;
+  line-height: 1.6;
+  color: rgba(246, 238, 221, 0.72);
+}
+
+.auth-story-foot {
+  display: grid;
+  gap: 6px;
+  max-width: 44ch;
+  border-top: 1px solid rgba(246, 238, 221, 0.22);
+  padding-top: 14px;
+  font-size: 10px;
+  line-height: 1.55;
+  color: rgba(246, 238, 221, 0.56);
+}
+
+.auth-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 40px 32px;
+  background:
+    radial-gradient(720px 460px at 100% 0%, #f8e8cd 0%, transparent 62%),
+    var(--paper);
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 402px;
+  margin: 0 auto;
+}
+
+.auth-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 26px;
+  font-size: 11.5px;
+  color: var(--ink-3);
+  text-decoration: none;
+}
+
+.auth-back:hover {
+  color: var(--ink);
+}
+
+.auth-gate-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.auth-gate-tools .auth-back,
+.auth-gate-tools .language-picker-label {
+  margin: 0;
+}
+
+.auth-title {
+  margin-top: 9px;
+  font-size: 30px;
+  line-height: 1.08;
+  letter-spacing: -0.028em;
+}
+
+.auth-lede {
+  margin-top: 12px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.auth-id {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  margin-top: 22px;
+  padding: 12px 14px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: var(--shadow-sm);
+}
+
+.auth-avatar {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--leaf);
+  color: #f4efe2;
+  font-family: var(--serif);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.auth-id-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.auth-id-main strong {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.auth-id-main > span {
+  font-size: 10.5px;
+  color: var(--ink-3);
+}
+
+.auth-id-meta {
+  line-height: 1.35;
+}
+
+.auth-id-code {
+  align-self: start;
+  padding-top: 2px;
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.auth-field + .auth-field .auth-label {
+  margin-top: 14px;
+}
+
+.auth-input {
+  width: 100%;
+  height: 46px;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+}
+
+.auth-input:focus {
+  outline: none;
+  border-color: var(--clay);
+  box-shadow: 0 0 0 3px rgba(179, 69, 44, 0.12);
+}
+
+.auth-lede--quiet {
+  margin-top: 18px;
+  color: var(--ink-3);
+}
+
+.auth-switch {
+  margin-top: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 11px;
+  color: var(--ink-3);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.auth-switch:hover {
+  color: var(--ink);
+}
+
+/* A second, separate action under the sign-out link. */
+.auth-switch--stacked {
+  display: block;
+  margin-top: 14px;
+}
+
+/* Sign-in alternatives: Google sits under the password form, registration
+   switches the same form rather than opening a second screen. */
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0 14px;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line-strong);
+}
+
+.auth-divider span {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.auth-switch-line {
+  margin: 14px 0 0;
+  font-size: 11.5px;
+  color: var(--ink-3);
+  text-align: center;
+}
+
+.auth-label-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 22px 0 8px;
+}
+
+/* Overrides `.auth-field + .auth-field .auth-label` on the second field. */
+.auth-field .auth-label-row .auth-label {
+  margin: 0;
+}
+
+.auth-field + .auth-field .auth-label-row {
+  margin-top: 14px;
+}
+
+.auth-label-row .auth-forgot {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.auth-label-row .auth-forgot:hover {
+  text-decoration: underline;
+}
+
+.auth-forgot:disabled {
+  color: var(--ink-3);
+  cursor: default;
+}
+
+.auth-reset-sent {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(47, 107, 79, 0.18);
+  border-radius: 12px;
+  background: var(--leaf-soft);
+  color: var(--leaf);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.auth-reset-sent svg {
+  flex: none;
+  margin-top: 1px;
+}
+
+.auth-reset-sent strong {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.auth-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: inherit;
+  color: var(--clay);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.auth-link:hover {
+  color: var(--clay-deep);
+}
+
+.auth-label {
+  display: block;
+  margin: 22px 0 8px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.auth-error {
+  margin-top: 10px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--clay-deep);
+}
+
+.btn--clay {
+  background: var(--clay);
+  border-color: var(--clay);
+  color: #fff7ef;
+}
+
+.btn--clay:hover {
+  background: var(--clay-deep);
+  border-color: var(--clay-deep);
+}
+
+.btn--clay:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Every card's call to action: one height, one full width, one spacing. */
+.auth-submit {
+  margin-top: 18px;
+  height: 48px;
+  padding: 0 16px;
+}
+
+/* The Google button hangs off the divider, not the field above it. */
+.auth-divider + .auth-submit {
+  margin-top: 0;
+}
+
+.auth-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 10px 11px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--paper-deep);
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+.auth-note svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--leaf);
+}
+
+.auth-hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+
+.auth-hint-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--amber);
+  flex: none;
+}
+
+
+/* A sign-in card is the same object on every portal: the field app, the clinic
+   desk and the district workspace all mount this file, so the story panel, the
+   card, its fields and its buttons cannot drift apart again. */
+
+.auth-story-title {
+  font-family: var(--serif);
+  font-weight: 500;
+}
+
+.auth-title {
+  font-family: var(--serif);
+  font-weight: 600;
+}
+
+.auth-card .eyebrow,
+.auth-kicker {
+  margin: 0;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.auth-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 20px;
+  padding: 6px 12px;
+  border: 1px solid rgba(246, 238, 221, 0.24);
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(246, 238, 221, 0.8);
+}
+
+.auth-role i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #dd8a63;
+}
+
+.auth--clinic .auth-role i {
+  background: #e9c27a;
+}
+
+.auth--admin .auth-role i {
+  background: #9dbf94;
+}
+
+.auth-fine {
+  margin-top: 16px;
+  font-size: 10.5px;
+  line-height: 1.55;
+  color: var(--ink-3);
+}
+
+/* Buttons that do not depend on the field app's .btn sheet, so every portal
+   can use one call to action. */
+.auth-submit--solid {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  border: 1px solid var(--clay);
+  border-radius: 12px;
+  background: var(--clay);
+  color: #fff7ef;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.auth-submit--solid:hover:not(:disabled) {
+  background: var(--clay-deep);
+  border-color: var(--clay-deep);
+}
+
+.auth-submit--ghost {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.auth-submit--ghost:hover:not(:disabled) {
+  border-color: var(--ink-3);
+}
+
+.auth-submit + .auth-submit {
+  margin-top: 10px;
+}
+
+.auth-submit:disabled,
+.auth-submit--solid:disabled,
+.auth-submit--ghost:disabled {
+  opacity: 1;
+  background: rgba(36, 26, 18, 0.06);
+  border-color: var(--line);
+  color: var(--ink-3);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* In dark mode --clay becomes a highlight tint, so the solid call to action
+   keeps its own deeper clay and light ink instead of inheriting it. */
+[data-theme='dark'] .auth-submit--solid {
+  background: #b4482c;
+  border-color: #b4482c;
+  color: #fff6ee;
+}
+
+[data-theme='dark'] .auth-submit--solid:hover:not(:disabled) {
+  background: #9c3c23;
+  border-color: #9c3c23;
+}
+
+[data-theme='dark'] .auth-submit:disabled,
+[data-theme='dark'] .auth-submit--solid:disabled,
+[data-theme='dark'] .auth-submit--ghost:disabled {
+  background: rgba(246, 239, 226, 0.06);
+  border-color: var(--line);
+  color: var(--ink-3);
+}
+
+.auth-submit--solid svg,
+.auth-submit--ghost svg {
+  flex: none;
+}
+
+.auth-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 16px;
+}
+
+/* A narrower window keeps the story but gives the form the room it needs. */
+@media (max-width: 900px) {
+  .auth {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  }
+
+  .auth-story {
+    padding: 32px 26px;
+  }
+
+  .auth-story-title {
+    font-size: clamp(30px, 4.4vw, 42px);
+  }
+
+  .auth-panel {
+    padding: 32px 24px;
+  }
+}
+
+/* The gate stacks on a phone, including a tablet the width query used to miss:
+   the story becomes a banner and the form gets the screen. */
+html[data-device='phone'] .auth {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+html[data-device='phone'] .auth-story {
+  height: 208px;
+  padding: 22px;
+}
+
+html[data-device='phone'] .auth-story-copy,
+html[data-device='phone'] .auth-story-foot {
+  display: none;
+}
+
+html[data-device='phone'] .auth-panel {
+  padding: 26px 20px 44px;
+}
+
+html[data-device='phone'] .auth-title {
+  font-size: 26px;
+}
+
+html[data-device='phone'] .auth-back {
+  margin-bottom: 18px;
+}
+
+@media (max-height: 520px) {
+  html[data-device='phone'] .auth-story {
+    height: 120px;
+  }
+
+  html[data-device='phone'] .auth-panel {
+    padding-block: 18px 28px;
+  }
+}
+
+[data-theme='dark'] .auth-panel {
+  background:
+    radial-gradient(720px 460px at 100% 0%, #2b2218 0%, transparent 62%),
+    var(--paper);
+}
+
+html.cap-native .auth-panel {
+  padding-top: calc(26px + env(safe-area-inset-top, 0px));
+}

@@ -59,8 +59,10 @@ export interface SyncVisitPayload {
   summary: string
   /** Audit: the pack in force when the worker recorded the visit. */
   protocolVersion?: string
-  /** Audit: whether that pack matched its signed hash on the phone. */
+  /** Audit: whether that pack matched its signed hash on the device. */
   packVerified?: boolean
+  /** The household was not on the round the district assigned that day. */
+  walkIn?: boolean
 }
 
 export interface SyncReferralPayload {
@@ -89,7 +91,7 @@ export interface SyncEscalationPayload {
 export interface SyncRequest {
   workerId: string
   clinicId: string
-  /** Scope of the encrypted records on this phone, checked against the verified token. */
+  /** Scope of the encrypted records on this device, checked against the verified token. */
   actorUid?: string
   clientTime: string
   /** One id per attempt, so a resend can be traced back to its first try. */

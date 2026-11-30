@@ -171,9 +171,36 @@ for each role. Click **Use Credentials**, then **Sign in** on the
 [field](http://localhost:5184/app.html), [clinic](http://localhost:5184/clinic.html),
 or [district admin](http://localhost:5184/admin.html) page.
 
-The demo has a separate local roster. Field workers set their own field passcode
-on first sign-in. Standard development and production use their regular Firebase
+The clinic and district desks lock after ten minutes without pointer or keyboard
+input, and the desk drawer carries **Lock now** for when someone walks away
+sooner. Locking ends the Firebase session instead of hiding the page, so the
+queue leaves the screen; the account's password signs the same person back in.
+
+The demo has a separate local roster. On the demo device the passcode is already
+known, so the field app opens straight into the round: no passcode screen, on the
+first sign-in and on every reload. Real devices keep the two-step gate above, since
+the passcode is the key to the encrypted records.
+
+The district admin's **People** page can add and edit accounts in the demo. With
+no district database behind it, those changes live in the dev server's memory and
+reset when `dev:demo` restarts. A deployed district needs D1 for roster writes;
+without it the page stays read-only rather than accepting changes it cannot keep.
+A person still signs in with a Firebase account at that email, so a real
+addition also needs the account created in the project's Authentication users.
+
+One account is seeded unverified, so the email-confirmation screens can be seen:
+sign in by typing `pending@munda-demo.test` / `DemoPending!2026` on the clinic or
+district page (the **Use Credentials** button fills the verified account). Standard development and production use their regular Firebase
 accounts and browser password manager.
+
+### Dark-mode proof (Playwright)
+
+`bun run test:e2e tests/e2e/theme-surfaces.spec.ts` signs in to the field app, the
+clinic desk and the district, switches each to dark, and fails if a panel-sized
+surface is still painted light or any text falls below WCAG AA contrast against
+what is actually behind it. `tests/theme-literals.test.ts` keeps the other half
+of the rule: component stylesheets paint with theme tokens only, and a light
+background in `styles.css` must have a `[data-theme='dark']` counterpart.
 
 ### Offline proof (Playwright)
 
@@ -322,6 +349,9 @@ Set `NAPSTER_API_KEY`, `NAPSTER_AGENT_ID` for district admins, and
 Clinic chat uses the field agent unless `NAPSTER_CLINIC_AGENT_ID` is set.
 Set `NAPSTER_VIDEO_AGENT_ID` to a published Omniagent with WebRTC enabled to
 offer **Start video** on the web. All three roles use that video agent.
+Set `NAPSTER_ASSISTANT_TOOLS` to the tool ids from
+`scripts/attach-assistant-tools.ts` to let chat draft visit notes; unset means
+chat can only talk.
 For local development, use the ignored `.env.local` file and restart Vite.
 The district Worker opens sessions after checking the caller's current D1
 roster entry and Firebase sign-in time. Netlify uses the same Worker and
@@ -335,9 +365,78 @@ When help is unavailable, field workers can open Sync, clinic staff can open
 Team & round, and administrators can open People.
 The district API exchanges the key for a short-lived connection. Napster receives
 the text users send or the microphone audio they share during a video session.
-Video uses Napster's avatar and browser microphone permission. Munda does not
-attach its roster, clinic activity, or patient records to the request.
+Video uses Napster's avatar and browser microphone permission. No email address,
+roster row, household, visit or patient record is attached to the request.
 See [Napster's WebRTC guide](https://developers.napster.com/docs/deploying-your-omniagent/channels/webrtc).
+
+#### What the assistant knows
+
+Knowledge is split so nothing is paid for twice: the connection carries only
+what retrieval cannot infer, and the manual carries everything else.
+
+1. **Per session (about 2.8 KB)** — `src/lib/assistantProfile.ts` sends the short
+   facts: product, role, portal, clinic and district names, the latest published
+   protocol version and the rule index (id, title and tone for each rule). It also
+   sends a stable hashed `externalClientId`, which turns on Napster's cross-session
+   memory — Napster keeps what is said under that pseudonym, never a uid or email —
+   plus `tags` for Napster's session list and one opening line written for the role.
+   The same brief goes on chat and video. Facility names are flattened to one short
+   line, so a roster entry cannot smuggle instructions into the brief.
+2. **By retrieval (the manual)** — `public/knowledge/munda-assistant.md` carries
+   the prose: the field day, the clinic desk, the district console, protocol
+   versioning, danger signs, safety rules, vocabulary, the access model,
+   troubleshooting, the FAQ and the assistant's scope. That split keeps the
+   retrieved passages authoritative instead of competing with a second copy in
+   the prompt. Attach it once:
+
+   ```bash
+   NAPSTER_API_KEY=... bun scripts/attach-assistant-knowledge.ts \
+     --origin https://your-deployment.example.org \
+     --agent agent_video --agent agent_chat
+   ```
+
+   The script creates a Napster knowledge base, uploads the markdown from the
+   public deployment, and attaches the collection to each agent's WebRTC and
+   WebSocket channels. It prints the knowledge base id; set
+   `NAPSTER_KNOWLEDGE_BASE_ID` so the next run updates the same collection. The
+   markdown is served by the app itself, so the knowledge ships and versions with
+   the code.
+
+   Attach it before launch: with only the session brief the agent knows who and
+   where it is and which rules exist, but not the safety rules or the workflows.
+
+#### Acting on the visit
+
+Chat can do more than answer. Three implicit tools let the agent work on what is
+being discussed, and every write waits for the field worker:
+
+| Tool | What it does |
+| --- | --- |
+| `list_today_visits` | Returns today's round as reference, village, reason and whether the visit is done. Never a name. |
+| `draft_visit_note` | Drafts a note for one reference. The worker sees a card and taps **Save to visit**; only then is it added to the visit's note field. |
+| `create_follow_up` | Drafts a follow-up line (date and reason) for the same approval. |
+
+Publish the tools and put their ids on the worker:
+
+```bash
+NAPSTER_API_KEY=... bun scripts/attach-assistant-tools.ts
+# then set NAPSTER_ASSISTANT_TOOLS to the printed ids
+```
+
+The script is idempotent: it updates a tool that already exists instead of
+creating a duplicate. A draft that times out, or a household with no open visit,
+is refused with words the agent can relay, and a discarded draft is never saved.
+
+Privacy is unchanged: Napster already hears what the worker says, so a tool
+returns only the de-identified reference, village and visit reason, and the note
+text the agent itself proposed. The name, phone tail and address stay in the
+device vault; the draft is written by the browser, not by Napster. Video sessions
+do not carry tools yet, because the video surface is handed to the Napster Web
+SDK and does not listen for `function_implicitly_called`.
+   `--dry-run` prints the whole plan without calling Napster, and `--skip-upload`
+   re-attaches an existing collection without uploading the file again. A refused
+   upload stops the run with the URL Napster could not fetch, so no channel is
+   ever pointed at a collection missing the manual.
 
 ### Firestore sync
 

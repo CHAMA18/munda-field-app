@@ -5,6 +5,11 @@ import './styles.css'
 import App from './App'
 import { registerOfflineShell } from './lib/offline'
 import { initNativeShell } from './lib/native'
+import { initDeviceKind } from './lib/device'
+
+// Device or web, once for the whole app; the stylesheets read `data-device`.
+// Set before the first render so a device never paints the desk layout.
+initDeviceKind()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

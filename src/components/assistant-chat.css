@@ -6,6 +6,10 @@
 .assistant-chat-icon { display: grid; flex: none; place-items: center; width: 38px; height: 38px; border-radius: 11px; color: var(--sky); background: var(--sky-soft); }
 .assistant-chat-body { padding: 0 16px 13px; }
 .assistant-chat-note { color: var(--ink-3); font-size: 12px; line-height: 1.45; }
+.assistant-chat-knows { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--ink-2); }
+/* The de-identified question a visit drafted, shown before the chat starts. */
+.assistant-chat-brief { display: grid; gap: 7px; margin: 10px 0 0; padding: 10px 12px; border: 1px solid var(--line); border-left: 2px solid var(--clay); border-radius: 10px; background: var(--paper); }
+.assistant-chat-brief-text { margin: 0; padding: 0; color: var(--ink-2); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
 .assistant-chat-button { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; padding: 6px 12px; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--card); color: var(--ink); font: inherit; font-size: 13px; font-weight: 750; cursor: pointer; }
 .assistant-chat-primary { background: var(--ink); color: var(--paper); }
 .assistant-chat-primary:hover:enabled { background: var(--ink-2); }
@@ -15,6 +19,10 @@
 .assistant-chat-log li[data-role='user'] { justify-self: end; background: var(--sky-soft); }
 .assistant-chat-log strong { font-size: 12px; }
 .assistant-chat-log p { margin-top: 3px; white-space: pre-wrap; }
+/* The agent's draft: awaiting the worker's approval before it is saved. */
+.assistant-chat-draft { display: grid; gap: 6px; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line); border-left: 2px solid var(--sky); border-radius: 10px; background: var(--paper); }
+.assistant-chat-draft blockquote { margin: 0; padding: 0; color: var(--ink); font-size: 13px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+.assistant-chat-draft .assistant-chat-actions { margin-top: 2px; }
 .assistant-chat-error { margin-top: 12px; padding: 9px 11px; border-radius: 9px; background: var(--clay-soft); color: var(--clay-deep); font-size: 13px; }
 .assistant-chat-error + .assistant-chat-fallback { margin-top: 10px; }
 .assistant-chat-actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }

@@ -138,13 +138,17 @@ function districtApi(runtime: Record<string, string | undefined>, demo: boolean)
           // in this Vite dev middleware — the deployed Worker never imports it.
           const e2eWorker = runtime.E2E_TOKEN
           const e2eClinic = runtime.E2E_CLINIC_TOKEN
-          const verify = demo ? verifyDemoToken : e2eWorker || e2eClinic
+          const e2eAdmin = runtime.E2E_ADMIN_TOKEN
+          const verify = demo ? verifyDemoToken : e2eWorker || e2eClinic || e2eAdmin
             ? async (token: string) => {
                 if (e2eWorker && token === e2eWorker && runtime.E2E_EMAIL) {
                   return { uid: 'e2e-field-worker', email: runtime.E2E_EMAIL }
                 }
                 if (e2eClinic && token === e2eClinic && runtime.E2E_CLINIC_EMAIL) {
                   return { uid: 'e2e-clinic-desk', email: runtime.E2E_CLINIC_EMAIL }
+                }
+                if (e2eAdmin && token === e2eAdmin && runtime.E2E_ADMIN_EMAIL) {
+                  return { uid: 'e2e-district-admin', email: runtime.E2E_ADMIN_EMAIL }
                 }
                 return verifyFirebaseToken(token)
               }
@@ -153,6 +157,9 @@ function districtApi(runtime: Record<string, string | undefined>, demo: boolean)
           const app = createApp(verify)
           let response: Response = await app.fetch(request, demo ? {
             MUNDA_ROSTER: demoRoster,
+            // The demo has no D1, so roster additions live in the dev server's
+            // memory until it restarts. The deployed Worker never sets this.
+            MUNDA_DEMO_ROSTER: '1',
             MUNDA_REVIEWED_PACKS: runtime.MUNDA_REVIEWED_PACKS,
             NAPSTER_API_KEY: runtime.NAPSTER_API_KEY,
             NAPSTER_AGENT_ID: runtime.NAPSTER_AGENT_ID,

@@ -17,7 +17,11 @@ const PAGES = ['/', '/app.html', '/clinic.html'];
 const SHELL = [
   ...PAGES,
   '/manifest.webmanifest',
+  '/clinic.webmanifest',
   '/icon.svg',
+  '/icon-192.png',
+  '/icon-512.png',
+  '/icon-maskable.png',
   '/fonts/Satoshi-Variable.woff2',
   '/fonts/Satoshi-VariableItalic.woff2',
   '/video/dawn-poster.jpg',

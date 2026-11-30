@@ -5,6 +5,11 @@ import '../styles.css'
 import './clinic.css'
 import { ClinicInbox } from './ClinicInbox'
 import { registerOfflineShell } from '../lib/offline'
+import { CLINIC_PHONE_MAX_WIDTH, initDeviceKind } from '../lib/device'
+
+// The desk header and tab bar fit well below 900px; only a real device (the
+// installed app or a touch-only screen) drops them.
+initDeviceKind(CLINIC_PHONE_MAX_WIDTH)
 
 // The desk's queue still needs signal; the shell itself opens and says so.
 registerOfflineShell()

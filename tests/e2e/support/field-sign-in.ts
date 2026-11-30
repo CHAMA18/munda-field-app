@@ -73,20 +73,24 @@ async function typePasscode(page: Page) {
 
 /** First run: choose the passcode, then confirm it. */
 export async function provision(page: Page) {
-  await expect(page.getByRole('heading', { name: 'Set up this phone.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Set up this device.' })).toBeVisible()
   await typePasscode(page)
   await expect(page.getByText('Confirm the passcode')).toBeVisible()
   await typePasscode(page)
-  await expect(page.locator('nav.side-nav')).toBeVisible({ timeout: 30_000 })
+  // The header, not the sidebar: a phone deliberately has no sidebar, and this
+  // helper is used at both desk and phone viewports.
+  await expect(page.locator('.app-header')).toBeVisible({ timeout: 30_000 })
   // Provisioning pulls the round in the background: let it land before the
-  // reload below, or the in-flight morning sync is aborted.
+  // reload below, or the in-flight morning sync is aborted. The count is read
+  // from the round itself rather than the sidebar button, which a phone does
+  // not have.
   await expect(
-    page.getByRole('button', { name: /Today's round, 0 of 1 recorded/ }),
+    page.getByText('0 of 1 recorded').first(),
   ).toBeVisible({ timeout: 30_000 })
 }
 
 export async function unlock(page: Page) {
-  await expect(page.getByRole('heading', { name: 'Unlock this phone.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Unlock this device.' })).toBeVisible()
   await typePasscode(page)
   await expect(page.locator('nav.side-nav')).toBeVisible({ timeout: 30_000 })
 }

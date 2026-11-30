@@ -80,7 +80,7 @@ async function typePasscode(page: Page) {
 }
 
 async function provision(page: Page) {
-  await expect(page.getByRole('heading', { name: 'Set up this phone.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Set up this device.' })).toBeVisible()
   await typePasscode(page)
   await expect(page.getByText('Confirm the passcode')).toBeVisible()
   await typePasscode(page)

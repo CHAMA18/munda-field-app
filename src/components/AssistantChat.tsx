@@ -6,6 +6,16 @@ import { ASSISTANT_PATHS } from '../lib/assistant'
 import { requestDistrictJson } from '../lib/districtRequest'
 import { currentIdToken } from '../lib/firebase'
 import { AssistantVideo } from './AssistantVideo'
+import type { AssistantBrief } from '../lib/assistantBrief'
+import {
+  appendNote,
+  planToolCall,
+  readToolCall,
+  visitFor,
+  type AssistDraft,
+} from '../lib/assistantTools'
+import { useApp } from '../store'
+import { LATEST_PACK } from '../data/protocol'
 import './assistant-chat.css'
 
 type Message = { id: string; role: 'user' | 'assistant'; text: string }
@@ -49,11 +59,15 @@ function subscribeToSignal(listener: () => void) {
   }
 }
 
-export function AssistantChat({ surface, uid, onOpenFallback, onDenied }: {
+export function AssistantChat({ surface, uid, onOpenFallback, onDenied, startWithVideo = false, seed }: {
   surface: keyof typeof fallbackBySurface
   uid: string | null
   onOpenFallback: () => void
   onDenied?: (message: string) => void
+  /** The floating launcher opens video directly when Napster offers it. */
+  startWithVideo?: boolean
+  /** A de-identified question from a visit, drafted for the worker to send. */
+  seed?: AssistantBrief | null
 }) {
   const online = useSyncExternalStore(subscribeToSignal, () => navigator.onLine)
   const current = useRef<Session | null>(null)
@@ -62,10 +76,11 @@ export function AssistantChat({ surface, uid, onOpenFallback, onDenied }: {
   const [videoOpen, setVideoOpen] = useState(false)
   const [check, setCheck] = useState(0)
   const [status, setStatus] = useState<'idle' | 'connecting' | 'ready'>('idle')
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState(seed?.text ?? '')
   const [messages, setMessages] = useState<Message[]>([])
   const [waiting, setWaiting] = useState(false)
   const [error, setError] = useState('')
+  const [draft, setDraft] = useState<AssistDraft | null>(null)
   const Heading = surface === 'field' ? 'h3' : 'h2'
   const endpoint = surface === 'field' ? districtUrl(ASSISTANT_PATHS.worker) : ASSISTANT_PATHS[surface]
   const fallback = fallbackBySurface[surface]
@@ -114,6 +129,13 @@ export function AssistantChat({ surface, uid, onOpenFallback, onDenied }: {
     }
   }, [online, uid, endpoint, check])
 
+  useEffect(() => {
+    if (!startWithVideo || videoOpen) return
+    if (!online || !uid || setup !== 'configured' || !channels.video) return
+    setError('')
+    setVideoOpen(true)
+  }, [startWithVideo, videoOpen, online, uid, setup, channels.video])
+
   useEffect(() => () => {
     if (current.current) closeSession(current.current)
     current.current = null
@@ -125,7 +147,25 @@ export function AssistantChat({ surface, uid, onOpenFallback, onDenied }: {
     if (session) closeSession(session)
     setStatus('idle')
     setWaiting(false)
+    setDraft(null)
     setError(note)
+  }
+
+  /** Answers a tool call on the socket the session already holds. */
+  function answerTool(session: Session, callId: string, output: Record<string, unknown>) {
+    if (session.socket?.readyState !== WebSocket.OPEN) return
+    session.socket.send(JSON.stringify({ type: 'send_function_output', data: { call_id: callId, output, delay: false } }))
+  }
+
+  /** Tells the agent what the worker did with a draft, and waits for its reply. */
+  function tellAgent(session: Session, text: string) {
+    if (session.socket?.readyState !== WebSocket.OPEN) return
+    session.socket.send(JSON.stringify({ type: 'send_message', data: { role: 'system', text, trigger_response: true } }))
+    session.waiting = true
+    session.turn += 1
+    setWaiting(true)
+    window.clearTimeout(session.timer)
+    session.timer = window.setTimeout(() => end('Napster did not reply in time. Start a new chat to continue.'), 60_000)
   }
 
   function receive(session: Session, raw: unknown) {
@@ -134,6 +174,31 @@ export function AssistantChat({ surface, uid, onOpenFallback, onDenied }: {
     try {
       payload = JSON.parse(raw) as NapsterEvent | null
     } catch {
+      return
+    }
+    const call = readToolCall(payload)
+    if (call) {
+      // Everything a tool needs is already on this device: the round, the
+      // visits and the visit note. The agent only ever receives the
+      // de-identified reference it is talking about.
+      const state = useApp.getState()
+      const plan = planToolCall(call, state.households, state.schedule, state.visits)
+      if (plan.kind === 'context') {
+        answerTool(session, call.callId, { round: plan.rows, note: 'Names stay on the worker\'s device; refer to homes by reference.' })
+      } else if (plan.kind === 'error') {
+        answerTool(session, call.callId, { error: plan.message })
+      } else {
+        setDraft(plan.draft)
+        answerTool(session, call.callId, {
+          status: 'awaiting_worker_approval',
+          draft: { kind: plan.draft.kind, reference: plan.draft.reference, text: plan.draft.text },
+        })
+      }
+      return
+    }
+    if (payload?.event === 'function_call_timeout') {
+      const timedOut = (payload.data as { call_id?: unknown } | undefined)?.call_id
+      setDraft((pending) => (pending && pending.callId === timedOut ? null : pending))
       return
     }
     if (payload?.event === 'avatar_state_changed' && payload.data?.state === 'ready') {
@@ -166,6 +231,32 @@ export function AssistantChat({ surface, uid, onOpenFallback, onDenied }: {
           : item)
       })
     }
+  }
+
+  /** A draft writes only after the worker approves it, and only onto a visit. */
+  function approveDraft() {
+    const session = current.current
+    if (!draft || !session) return
+    const state = useApp.getState()
+    const visit = (draft.visitId ? state.visits.find((item) => item.id === draft.visitId) : undefined) ??
+      visitFor(state.visits, draft.householdId)
+    if (!visit) {
+      setError('This household has no visit open yet. Open the visit, then ask again.')
+      setDraft(null)
+      tellAgent(session, `The worker could not save the draft: the visit is not open on the device. Ask them to open the visit and try again.`)
+      return
+    }
+    state.setAnswer(visit.id, 'notes', appendNote(String(visit.answers.notes ?? ''), draft.text))
+    setDraft(null)
+    tellAgent(session, `The worker approved the draft and it is saved in the visit note: ${draft.text}. Confirm it in one short sentence.`)
+  }
+
+  function discardDraft() {
+    const session = current.current
+    if (!draft || !session) return
+    const kind = draft.kind === 'follow-up' ? 'follow-up' : 'note'
+    setDraft(null)
+    tellAgent(session, `The worker discarded the ${kind}. Ask what they want changed and draft it again, or leave it.`)
   }
 
   const available = online && !!uid && setup === 'configured'
@@ -253,15 +344,40 @@ export function AssistantChat({ surface, uid, onOpenFallback, onDenied }: {
             </div>}
       </header>
       <div className="assistant-chat-body">
-        {(available || status !== 'idle') && <p className="assistant-chat-note">
-          {canStartVideo
-            ? 'Video uses your microphone. Napster receives what you say or type. Keep patient and staff information out of the conversation.'
-            : 'Napster receives the messages you send. Keep patient and staff information out of the chat.'}
-        </p>}
+        {(available || status !== 'idle') && <>
+          <p className="assistant-chat-note">
+            {canStartVideo
+              ? 'Video uses your microphone. Napster receives what you say or type. Keep patient and staff information out of the conversation.'
+              : 'Napster receives the messages you send. Keep patient and staff information out of the chat.'}
+          </p>
+          <p className="assistant-chat-note assistant-chat-knows">
+            <Icon name="shield" size={13} /> Knows the Munda product guide and Protocol {LATEST_PACK.version}.
+          </p>
+        </>}
+        {seed && status === 'idle' && (
+          <div className="assistant-chat-brief">
+            <p className="assistant-chat-note">
+              <Icon name="shield" size={13} /> Drafted from this visit — no names or household details.
+              Grounded in {seed.groundedIn}
+              {seed.citations.length ? ` (${seed.citations.slice(0, 4).join(', ')})` : ''}.
+            </p>
+            <blockquote className="assistant-chat-brief-text">{seed.text}</blockquote>
+          </div>
+        )}
         {videoOpen && online && uid && <AssistantVideo key={uid} endpoint={endpoint} uid={uid} onEnd={endVideo} />}
         {messages.length > 0 && <ol className="assistant-chat-log" role="log" aria-label="Conversation">
           {messages.map((item) => <li key={item.id} data-role={item.role}><strong>{item.role === 'user' ? 'You' : 'Napster'}</strong><p>{item.text}</p></li>)}
         </ol>}
+        {draft && <div className="assistant-chat-draft" role="group" aria-label="Draft waiting for approval">
+          <p className="assistant-chat-note">
+            <Icon name="shield" size={13} /> {draft.kind === 'follow-up' ? 'Follow-up' : 'Visit note'} for {draft.reference} — nothing is saved until you approve it.
+          </p>
+          <blockquote>{draft.text}</blockquote>
+          <div className="assistant-chat-actions">
+            <button className="assistant-chat-button assistant-chat-primary" type="button" onClick={approveDraft}>Save to visit</button>
+            <button className="assistant-chat-button" type="button" onClick={discardDraft}>Discard</button>
+          </div>
+        </div>}
         {error && <p className="assistant-chat-error" role="alert">{error}</p>}
         {showFallback && <div className="assistant-chat-fallback">
           <p className="assistant-chat-note">{fallback.text}</p>

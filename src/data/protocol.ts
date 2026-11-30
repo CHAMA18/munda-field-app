@@ -326,7 +326,7 @@ const RULES_V1: Rule[] = [
     steps: [
       'Tell her she needs to be seen today, and that you are sending her now.',
       'Arrange transport with the family — do not let her walk the whole way.',
-      'Send a referral from this phone so the clinic expects her.',
+      'Send a referral from this device so the clinic expects her.',
       'Stay with her until someone from the household leaves with her.',
     ],
     protocolRef: 'Field guide · Pregnancy danger signs · bleeding',
@@ -427,7 +427,7 @@ const RULES_V1: Rule[] = [
     tone: 'referral',
     when: { all: [{ field: 'danger', op: 'has', value: 'waterBroken' }] },
     steps: [
-      'Send her to the clinic now, with a referral from this phone.',
+      'Send her to the clinic now, with a referral from this device.',
       'Ask her not to put anything inside the vagina and to use a clean cloth.',
       'Note the time the waters broke and what colour they were.',
     ],
@@ -975,7 +975,7 @@ export const PROTOCOL_V1: ProtocolPack = {
     reviewerRole: 'Senior midwife · Chikwanda Rural Clinic',
     reviewedAt: '2026-11-01T14:00:00.000Z',
     effectiveFrom: '2026-11-02',
-    signedHash: 'sha256:63ab993ba89ac143c9c45e508a106f5ff99b2b0d737c784458c601abfbdbe7e5',
+    signedHash: 'sha256:a54a7adf5011c864f655d2d8f79124a4fd59c7ff209257f71b0bf3e52a721229',
   },
   sections: {
     anc: ANC_SECTIONS,
@@ -997,7 +997,7 @@ export const PROTOCOL_V2: ProtocolPack = {
     reviewerRole: 'Senior midwife · Chikwanda Rural Clinic',
     reviewedAt: '2026-11-23T09:15:00.000Z',
     effectiveFrom: '2026-11-24',
-    signedHash: 'sha256:2d69b7b44145f35d39b5dc50b71ce4c290b549e683305e6d4e69e7fc753f3f6a',
+    signedHash: 'sha256:ff65e5a35e2f34bfba140b8ed4ac54f698a12db56292af40192760c9fe75df48',
   },
   rules: RULES_V2,
 }

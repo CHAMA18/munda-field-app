@@ -6,7 +6,7 @@ import { newItemId } from './ids'
  *
  * A day's work does not go up in one request. It goes in small batches, each
  * with its own ids and receipts, so a signal that dies after the second batch
- * leaves the first two acknowledged on the phone and the rest queued — not the
+ * leaves the first two acknowledged on the device and the rest queued — not the
  * whole day re-sent or lost.
  */
 
@@ -77,8 +77,15 @@ export function mergeRound(
       reason: entry.reason, answers: {}, startedAt: at, updatedAt: at, guidance: [] }
   })
   const assigned = new Set(visits.map((visit) => visit.id))
+  // An unassigned visit has no slot in any schedule, so the retention rule is
+  // the only thing keeping it. It stays until the district has it, and for the
+  // rest of the day it was recorded, so a morning sync does not erase the
+  // walk-in the worker just finished. After that it retires with the round.
+  const today = at.slice(0, 10)
   const retained = previous.visits.filter((visit) => !assigned.has(visit.id) &&
-    (visitInProgress(visit) || (visit.completedAt && !visit.syncedAt) || linkedVisits.has(visit.id)))
+    ((visit.walkIn && (!visit.syncedAt || visit.syncedAt.slice(0, 10) === today)) ||
+      visitInProgress(visit) || (visit.completedAt && !visit.syncedAt) ||
+      linkedVisits.has(visit.id)))
   const retainedHomes = new Set(retained.map((visit) => visit.householdId))
   const assignedHomes = new Set(next.households.map((home) => home.id))
   return {

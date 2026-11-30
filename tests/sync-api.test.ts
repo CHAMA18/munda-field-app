@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test'
+import { Database } from 'bun:sqlite'
 import { createApp } from '../src/server/app'
 import type { DistrictEnv } from '../src/server/store'
 import type { Identity } from '../src/server/auth'
-import { TEST_CLINIC_EMAIL, TEST_ENV, TEST_WORKER_EMAIL } from './roster'
+import { d1Adapter, TEST_CLINIC_EMAIL, TEST_ENV, TEST_WORKER_EMAIL } from './roster'
 
 /**
  * The district sync endpoint, exercised through the same Hono app the Worker
@@ -162,6 +163,51 @@ describe('idempotent sync', () => {
   test('a malformed batch is still rejected up front', async () => {
     const response = await post({ workerId: 'chw-014' })
     expect(response.status).toBe(400)
+  })
+})
+
+describe('a visit for a household that was not on the round', () => {
+  const walkIn = (id: string) => ({
+    id,
+    householdId: 'walk-in-home-1',
+    reason: 'growth',
+    completedAt: '2026-11-26T12:10:00.000Z',
+    answers: { ageMonths: 24 },
+    guidance: [],
+    summary: 'Growth visit, 24 months old.',
+    walkIn: true,
+  })
+
+  test('is accepted without an assignment behind it', async () => {
+    const id = `visit-walkin-${uid()}`
+    const result = await json(await post(batch({ visits: [walkIn(id)] })))
+    expect(result.visits[0]).toEqual({ id, status: 'accepted' })
+    expect(result.visitsAccepted).toBe(1)
+  })
+
+  test('keeps its flag in D1, including a database created before the flag existed', async () => {
+    const db = new Database(':memory:')
+    // The visits table as it shipped before unassigned visits existed.
+    db.query(`CREATE TABLE visits (
+      id TEXT PRIMARY KEY, clinic_id TEXT NOT NULL, worker_id TEXT NOT NULL,
+      household_id TEXT NOT NULL, household_label TEXT, village TEXT, reason TEXT,
+      completed_at TEXT, summary TEXT, payload TEXT, received_at TEXT NOT NULL
+    )`).run()
+
+    const id = `visit-walkin-${uid()}`
+    const env: DistrictEnv = { ...TEST_ENV, DB: d1Adapter(db) }
+    const response = await app.fetch(
+      new Request('http://local.test/api/sync', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: 'Bearer test-token' },
+        body: JSON.stringify(batch({ visits: [walkIn(id)] })),
+      }),
+      env,
+    )
+    expect(response.status).toBe(200)
+
+    const stored = db.query('SELECT walk_in FROM visits WHERE id = ?').get(id) as { walk_in: number } | null
+    expect(stored?.walk_in).toBe(1)
   })
 })
 

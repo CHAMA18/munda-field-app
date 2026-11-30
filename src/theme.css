@@ -7,8 +7,15 @@
   --ink-2: #4a3a2c;
   --ink-3: #6b5948;
   --line: rgba(36, 26, 18, 0.1);
+  /* The desk sidebar is its own surface, not the page paper. */
+  --side-bg: linear-gradient(180deg, #f9f1e3, #f4ebda);
   --line-strong: rgba(36, 26, 18, 0.18);
+  /* Separators and other half-there ink. */
+  --ink-faint: rgba(36, 26, 18, 0.3);
   --clay: #b3452c;
+  /* Solid clay fills carry light text, so dark mode keeps them deep. */
+  --clay-solid: #b3452c;
+  --on-clay: #fff7ef;
   --clay-deep: #8f3520;
   --clay-soft: #f7e2da;
   --leaf: #2f6b4f;
@@ -34,7 +41,11 @@
   --ink-3: #a99a84;
   --line: rgba(246, 239, 226, 0.1);
   --line-strong: rgba(246, 239, 226, 0.2);
+  --ink-faint: rgba(246, 239, 226, 0.34);
+  --side-bg: linear-gradient(180deg, #1a1610, #15110c);
   --clay: #e89b7d;
+  --clay-solid: #b4482c;
+  --on-clay: #fff6ee;
   --clay-deep: #f0b7a0;
   --clay-soft: rgba(232, 155, 125, 0.15);
   --leaf: #91c2a3;

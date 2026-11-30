@@ -19,6 +19,20 @@ interface D1Database {
 export interface RosterEnv {
   DB?: D1Database
   MUNDA_ROSTER?: string
+  /** Serverless deployments without a durable override store use configuration. */
+  ROSTER_READ_ONLY?: boolean
+  /**
+   * `1` lets a local demo edit the roster without a database. Demo only: the
+   * Vite dev middleware sets it, and the Worker never does, so a deployment
+   * without D1 keeps refusing roster writes instead of forgetting them.
+   */
+  MUNDA_DEMO_ROSTER?: string
+}
+
+/** Whether this deployment can hold a roster change at all. */
+export function rosterWritable(env: RosterEnv | undefined): boolean {
+  if (!env || env.ROSTER_READ_ONLY) return false
+  return Boolean(env.DB) || env.MUNDA_DEMO_ROSTER === '1'
 }
 
 interface AccountState {
@@ -80,6 +94,9 @@ async function rows(statement: D1Statement): Promise<D1Row[]> {
 }
 
 const memoryOverrides = new Map<string, AccountState>()
+// The demo's roster store: no D1, so additions last until the dev server stops.
+const memoryAccounts = new Map<string, DistrictAccount>()
+let memoryRevision = 0
 const memoryKey = (clinicId: string, email: string) => JSON.stringify([clinicId, email])
 
 function withState(account: RosterAccount, email: string, row?: D1Row): DistrictAccount {
@@ -107,6 +124,8 @@ export async function lookupAccount(env: RosterEnv | undefined, email: string): 
   const configured = accountForEmail(key, env)
   const db = env?.DB
   if (!db) {
+    const added = memoryAccounts.get(key)
+    if (added) return added
     if (!configured) return null
     const override = configured.role === 'admin' ? undefined : memoryOverrides.get(memoryKey(configured.clinicId, key))
     return { ...withState(configured, key), ...override }
@@ -153,6 +172,10 @@ async function rosterSnapshot(env: RosterEnv | undefined) {
     const account = readAccount(event)
     accounts.set(account.email, account)
     revision = Math.max(revision, account.revision)
+  }
+  if (!db) {
+    for (const [email, account] of memoryAccounts) accounts.set(email, account)
+    revision = Math.max(revision, memoryRevision)
   }
   return { accounts, revision }
 }
@@ -252,13 +275,13 @@ export async function setAccountActive(
 }
 
 export async function saveAdminAccount(
-  env: RosterEnv & { DB: D1Database },
+  env: RosterEnv | undefined,
   actor: Administrator,
   change: AdminChange,
 ): Promise<ChangeResult> {
   const email = change.email.trim().toLowerCase()
   const workerId = change.operation === 'save' && change.role === 'worker' ? `chw-${crypto.randomUUID()}` : ''
-  return appendChange(env, actor, email, (accounts, current, at) => {
+  const next = (accounts: Map<string, DistrictAccount>, current: DistrictAccount | null, at: string): NextState => {
     if (current && !accountClinics(current).every((id) => actor.clinicIds.includes(id))) return outsideClinic
     if ((current?.revision ?? null) !== change.expectedRevision) return conflict
 
@@ -306,7 +329,23 @@ export async function saveAdminAccount(
       }
     }
     return after
-  })
+  }
+
+  if (env?.DB) return appendChange({ ...env, DB: env.DB }, actor, email, next)
+
+  const { accounts, revision } = await rosterSnapshot(env)
+  const manager = accounts.get(actor.email)
+  if (!manager?.active || manager.revision !== actor.revision || manager.role !== 'admin') {
+    return { ok: false, status: 403, error: 'Your district permissions changed. Sign in again.' }
+  }
+  const current = accounts.get(email) ?? null
+  const after = next(accounts, current, new Date().toISOString())
+  if ('ok' in after) return after
+  if (after === current) return { ok: true, account: after }
+  memoryRevision = revision + 1
+  const saved: DistrictAccount = { ...after, revision: memoryRevision }
+  memoryAccounts.set(email, saved)
+  return { ok: true, account: saved }
 }
 
 const auditState = (account: DistrictAccount) => ({

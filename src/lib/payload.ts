@@ -9,10 +9,10 @@ import type {
 } from './api'
 
 /**
- * The one place a phone turns its local records into something the district may
+ * The one place a device turns its local records into something the district may
  * see. Household names, villages and landmarks are deliberately absent: the
  * payload carries the household id and the receiving clinic resolves the rest
- * from its own household list. Free-text answers stay on the phone:
+ * from its own household list. Free-text answers stay on the device:
  * `wireAnswers` keeps only the protocol's structured fields.
  *
  * Keep it that way — do not add a label, a village or a landmark field here
@@ -49,7 +49,7 @@ export function buildSyncPayload(input: PayloadInput): SyncRequest {
     clientTime,
     batchId,
     visits: visits.map((visit): SyncVisitPayload => {
-      // The note stays on the phone; the summary is built from what may travel.
+      // The note stays on the device; the summary is built from what may travel.
       const answers = wireAnswers(visit.reason, visit.answers)
       return {
         id: visit.id,
@@ -60,6 +60,9 @@ export function buildSyncPayload(input: PayloadInput): SyncRequest {
         guidance: visit.guidance.map((item) => item.ruleId),
         ...(visit.protocolVersion ? { protocolVersion: visit.protocolVersion } : {}),
         ...(typeof visit.packVerified === 'boolean' ? { packVerified: visit.packVerified } : {}),
+        // One flag, no identity: the clinic needs to know this home was not on
+        // the round it assigned, not who lives there.
+        ...(visit.walkIn ? { walkIn: true } : {}),
         summary:
           visit.guidance.length > 0
             ? buildCaseSummary({

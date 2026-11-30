@@ -16,6 +16,8 @@ import {
   watchAuthUser,
   type SignedInUser,
 } from '../lib/firebase'
+import { AuthShell } from './AuthShell'
+import { GoogleMark } from './GoogleMark'
 import { Icon } from './Icon'
 import { LanguagePicker } from './LanguagePicker'
 import { SignInRoleSwitcher } from './SignInRoleSwitcher'
@@ -23,48 +25,6 @@ import { UseCredentials } from './UseCredentials'
 
 const PIN_LENGTH = 4
 const EMPTY_PIN = Array(PIN_LENGTH).fill('')
-
-/* The mark, drawn inline so this screen does not depend on the landing styles. */
-function Mark({ size = 38 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 96 96" role="img" aria-label="Munda">
-      <circle cx="48" cy="48" r="46" fill="#F4E8D3" />
-      <path
-        d="M22 66 L22 44 A 10 10 0 0 1 42 44 L42 66 M42 44 A 10 10 0 0 1 62 44 L62 66"
-        fill="none"
-        stroke="#22301F"
-        strokeWidth="7"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      <circle cx="74" cy="64" r="4.8" fill="#B8482B" />
-    </svg>
-  )
-}
-
-/* Google's mark, inline so the button needs no remote asset. */
-function GoogleMark() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 48 48" aria-hidden="true" focusable="false">
-      <path
-        fill="#4285F4"
-        d="M45.1 24.5c0-1.6-.1-2.8-.4-4.1H24v7.5h12c-.2 2-1.5 5-4.4 7l6.7 5.2c4-3.7 6.8-9.1 6.8-15.6z"
-      />
-      <path
-        fill="#34A853"
-        d="M24 46c5.9 0 10.9-2 14.5-5.4l-6.9-5.4c-1.9 1.3-4.4 2.2-7.6 2.2-5.8 0-10.7-3.8-12.4-9l-7.1 5.5C8.1 41 15.4 46 24 46z"
-      />
-      <path
-        fill="#FBBC05"
-        d="M11.6 28.4c-.5-1.4-.8-2.9-.8-4.4s.3-3 .8-4.4l-7.1-5.5C3 17.2 2 20.5 2 24s1 6.8 2.5 9.9l7.1-5.5z"
-      />
-      <path
-        fill="#EA4335"
-        d="M24 9.5c4.1 0 6.9 1.8 8.5 3.3l6.2-6C34.9 3.2 29.9 1 24 1 15.4 1 8.1 6 4.5 14.1l7.1 5.5c1.7-5.2 6.6-10.1 12.4-10.1z"
-      />
-    </svg>
-  )
-}
 
 function initials(name: string) {
   return name
@@ -108,13 +68,15 @@ export function SignIn() {
   const [confirm, setConfirm] = useState('')
 
   const [digits, setDigits] = useState<string[]>(EMPTY_PIN)
-  /** The demo phone's fixed passcode, filled in once it is known. */
+  /** The demo device's fixed passcode, filled in once it is known. */
   const [demoPin, setDemoPin] = useState<string | null>(null)
+  /** The demo credentials route had no passcode, so the screen asks as usual. */
+  const [demoPinMissed, setDemoPinMissed] = useState(false)
   const [error, setError] = useState('')
   const [checking, setChecking] = useState(false)
   const [phase, setPhase] = useState<'opening' | 'provisioning'>('opening')
   const [hasRecords, setHasRecords] = useState<boolean | null>(null)
-  /* A fresh phone sets its passcode twice before the key is created. */
+  /* A fresh device sets its passcode twice before the key is created. */
   const [stage, setStage] = useState<'enter' | 'confirm'>('enter')
   const [pendingPin, setPendingPin] = useState('')
   const boxes = useRef<Array<HTMLInputElement | null>>([])
@@ -126,7 +88,7 @@ export function SignIn() {
   const pin = digits.join('')
 
   // Restores from the browser's own storage with no network, which is what makes
-  // a signed-in phone usable in the field.
+  // a signed-in device usable in the field.
   useEffect(() => {
     let live = true
     let stop: (() => void) | undefined
@@ -146,16 +108,20 @@ export function SignIn() {
     }
   }, [])
 
-  // The demo phone has one known passcode, so it can be filled in rather than
+  // The demo device has one known passcode, so it can be filled in rather than
   // remembered. Only the local demo server answers this route.
   useEffect(() => {
     if (!__MUNDA_DEMO_AUTH__) return
     const request = new AbortController()
     void getDemoSignIn('worker', request.signal)
       .then((saved) => {
-        if (!request.signal.aborted && saved.passcode) setDemoPin(saved.passcode)
+        if (request.signal.aborted) return
+        if (saved.passcode) setDemoPin(saved.passcode)
+        else setDemoPinMissed(true)
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!request.signal.aborted) setDemoPinMissed(true)
+      })
     return () => request.abort()
   }, [])
 
@@ -168,7 +134,7 @@ export function SignIn() {
     setDigits(demoPin.slice(0, PIN_LENGTH).split(''))
   }, [demoPin, canUnlock, error, checking, cooldown, digits])
 
-  // Does this phone already hold an encrypted record, or is this a fresh one?
+  // Does this device already hold an encrypted record, or is this a fresh one?
   useEffect(() => {
     let live = true
     void vaultExists(STORAGE_KEY).then((exists) => {
@@ -309,7 +275,7 @@ export function SignIn() {
     }
 
     // First run: choose the passcode, then confirm it. A mistyped first entry
-    // would otherwise lock the phone out of its own new record.
+    // would otherwise lock the device out of its own new record.
     if (hasRecords === false && stage === 'enter') {
       setPendingPin(value)
       setStage('confirm')
@@ -333,25 +299,25 @@ export function SignIn() {
     if (!result.ok) {
       setChecking(false)
       if (result.reason === 'access') {
-        setError('Use the worker account that owns this phone’s records. Older records need a district connection once to confirm access.')
+        setError('Use the worker account that owns this device’s records. Older records need a district connection once to confirm access.')
         resetEntry()
         return
       }
       failures.current += 1
-      // Escalating, in-memory delay. Locking the phone or wiping data would
+      // Escalating, in-memory delay. Locking the device or wiping data would
       // punish a mistyped digit; a wait makes guessing four digits impractical.
       const wait =
         failures.current >= 6 ? 120 : failures.current >= 4 ? 30 : failures.current >= 2 ? 5 : 0
       if (wait > 0) setCooldown(wait)
       const demoHint = __MUNDA_DEMO_AUTH__
-        ? ' If this demo phone was set up with another passcode, reset it below.'
+        ? ' If this demo device was set up with another passcode, reset it below.'
         : ''
       setError(
         result.reason === 'unreadable'
-          ? 'Those records could not be opened on this phone. Ask the clinic before wiping it.'
+          ? 'Those records could not be opened on this device. Ask the clinic before wiping it.'
           : wait > 0
-            ? `That passcode does not open this phone. Wait ${wait}s, then try again.${demoHint}`
-            : `That passcode does not open the records on this phone.${demoHint}`,
+            ? `That passcode does not open this device. Wait ${wait}s, then try again.${demoHint}`
+            : `That passcode does not open the records on this device.${demoHint}`,
       )
       setStage('enter')
       setPendingPin('')
@@ -359,6 +325,26 @@ export function SignIn() {
     }
     // On success the session lands in the store and this screen unmounts.
   }
+
+  /**
+   * On the demo device the passcode is known, so there is nothing to ask: the
+   * device opens itself and the field screens take over. It only asks when the
+   * passcode was refused (an older demo device) or the demo route has none.
+   */
+  const demoOpening = Boolean(__MUNDA_DEMO_AUTH__ && canUnlock && !error && !demoPinMissed)
+  const demoAttempts = useRef(0)
+  useEffect(() => {
+    if (!__MUNDA_DEMO_AUTH__ || !demoPin || !canUnlock || checking || error || cooldown > 0) return
+    // Two attempts cover the two demo cases: open an existing record, or set the
+    // passcode and confirm it on a fresh one. A failure hands the screen back.
+    if (demoAttempts.current >= 2) return
+    demoAttempts.current += 1
+    void submit(demoPin)
+    // `submit` is this render's closure over the same state the guard read.
+    // Stage and pending passcode join the deps so a fresh device can confirm
+    // its own passcode on the second attempt.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [demoPin, canUnlock, checking, error, cooldown, hasRecords, stage, pendingPin])
 
   // A prefilled demo passcode must not submit the moment a digit is replaced;
   // the worker presses Unlock instead.
@@ -419,52 +405,19 @@ export function SignIn() {
   const signedIn = Boolean(user)
 
   return (
-    <div className="auth">
-      <aside className="auth-story">
-        <div className="auth-brand">
-          <Mark />
-          <span className="auth-word">
-            Munda<span>.</span>
-          </span>
-        </div>
+    <AuthShell
+      role="worker"
+      tools={<LanguagePicker language={language} reviewed={reviewed} onChange={changeLanguage} showLabel />}
+    >
 
-        <div className="auth-story-copy">
-          <p className="auth-eyebrow">Field sign-in</p>
-          <h2 className="auth-story-title">
-            The record keeps
-            <br />
-            walking.
-          </h2>
-          <p className="auth-story-sub">
-            One phone, one worker, one round at a time — the protocol pack on the device, the
-            referral queued with a timestamp, the signal wherever you find it.
-          </p>
-        </div>
-
-        <div className="auth-story-foot">
-          <p>
-            Guidance supports a trained health worker's judgment. It is not a diagnosis, and it
-            never replaces the walk to the clinic.
-          </p>
-        </div>
-      </aside>
-
-      <main className="auth-panel">
-        <div className="auth-card">
-          <div className="auth-gate-tools">
-            <a className="auth-back" href="/">
-              <Icon name="back" size={14} /> Back to the site
-            </a>
-            <LanguagePicker language={language} reviewed={reviewed} onChange={changeLanguage} showLabel />
-          </div>
-
-          <p className="eyebrow">
+          <p className="auth-kicker">
             {signedIn
               ? user && !user.emailVerified
                 ? 'Confirm your email'
                 : !canUnlock
                   ? 'District access'
-                  : hasRecords === false ? 'First sign-in' : 'Phone locked'
+                  : demoOpening ? 'Demo device'
+                    : hasRecords === false ? 'First sign-in' : 'Device locked'
               : mode === 'register'
                 ? 'New district account'
                 : 'Field sign-in'}
@@ -475,21 +428,24 @@ export function SignIn() {
                 ? 'One step before the round.'
                 : !canUnlock
                   ? 'Confirm field access.'
-                  : hasRecords === false ? 'Set up this phone.' : 'Unlock this phone.'
-              : 'This phone works for one clinic.'}
+                  : demoOpening ? 'Opening your round.'
+                    : hasRecords === false ? 'Set up this device.' : 'Unlock this device.'
+              : 'This device works for one clinic.'}
           </h1>
           <p className="auth-lede">
             {signedIn && user && !user.emailVerified
               ? 'Confirm your email before opening district records.'
               : signedIn && !canUnlock
-                ? access.status === 'checking' ? 'Checking district access…' : access.status === 'allowed' ? 'Checking this phone…' : access.message
+                ? access.status === 'checking' ? 'Checking district access…' : access.status === 'allowed' ? 'Checking this device…' : access.message
                 : signedIn
-                  ? hasRecords === false
-                    ? 'Choose a four-digit passcode to encrypt the records on this phone.'
-                    : 'Enter your field passcode to unlock the encrypted records on this phone.'
+                  ? demoOpening
+                    ? 'This demo device already has its passcode, so it opens straight into the round.'
+                    : hasRecords === false
+                      ? 'Choose a four-digit passcode to encrypt the records on this device.'
+                      : 'Enter your field passcode to unlock the encrypted records on this device.'
                   : mode === 'register'
                     ? 'Create an account with your clinic email. The district then adds you to its roster.'
-                    : 'Sign in with your district account. After setup, your passcode unlocks this phone offline.'}
+                    : 'Sign in with your district account. After setup, your passcode unlocks this device offline.'}
           </p>
 
           {!signedIn && mode === 'signin' && !isNativeApp() ? (
@@ -506,7 +462,7 @@ export function SignIn() {
             </div>
           )}
 
-          {user === undefined && <p className="auth-lede auth-lede--quiet">Checking this phone…</p>}
+          {user === undefined && <p className="auth-lede auth-lede--quiet">Checking this device…</p>}
 
           {user === null && (
             <>
@@ -612,7 +568,7 @@ export function SignIn() {
                 )}
 
                 <button
-                  className="btn btn--clay btn--full auth-submit"
+                  className="auth-submit auth-submit--solid"
                   type="submit"
                   lang={mode === 'signin' ? language : 'en'}
                   disabled={
@@ -636,7 +592,7 @@ export function SignIn() {
 
               <button
                 type="button"
-                className="btn btn--outline btn--full auth-google"
+                className="auth-submit auth-submit--ghost"
                 onClick={() => void submitGoogle()}
                 disabled={authBusy}
               >
@@ -682,14 +638,14 @@ export function SignIn() {
               <p className="auth-note">
                 <Icon name="offline" size={14} />
                 <span>
-                  Signed in once, this phone keeps its session and opens offline. Until then it
+                  Signed in once, this device keeps its session and opens offline. Until then it
                   needs the district to confirm who it works for.
                 </span>
               </p>
 
               <p className="auth-fine">
                 The account is checked by Firebase Auth against the district roster. The passcode
-                that follows never leaves the phone — it only unlocks the encrypted records here.
+                that follows never leaves the device — it only unlocks the encrypted records here.
               </p>
             </>
           )}
@@ -711,7 +667,7 @@ export function SignIn() {
 
               <button
                 type="button"
-                className="btn btn--clay btn--full auth-submit"
+                className="auth-submit auth-submit--solid"
                 onClick={() => void checkVerified()}
                 disabled={verifying}
               >
@@ -721,7 +677,7 @@ export function SignIn() {
 
               <button
                 type="button"
-                className="btn btn--outline btn--full auth-google"
+                className="auth-submit auth-submit--ghost"
                 onClick={() => void resendVerification()}
                 disabled={verifying}
               >
@@ -733,7 +689,7 @@ export function SignIn() {
               </button>
 
               <p className="auth-fine">
-                The link can be opened on any device. This phone keeps working offline only after
+                The link can be opened on any device. This device keeps working offline only after
                 the address is confirmed and the field passcode is set.
               </p>
             </>
@@ -745,7 +701,9 @@ export function SignIn() {
             </button>
           )}
 
-          {signedIn && user?.emailVerified && canUnlock && (
+          {signedIn && user?.emailVerified && canUnlock && (demoOpening ? (
+            <p className="auth-lede auth-lede--quiet" role="status">Opening the encrypted records on this device…</p>
+          ) : (
             <>
               <form onSubmit={onSubmit} noValidate>
                 <label className="auth-label" htmlFor="pin-1">
@@ -789,14 +747,14 @@ export function SignIn() {
                   <p className="auth-note">
                     <Icon name="key" size={14} />
                     <span>
-                      Demo phone. The field passcode is filled in for you — press{' '}
-                      {hasRecords === false ? 'Continue' : 'Unlock'} to open it.
+                      Demo device. The passcode is filled in for you — press{' '}
+                      {hasRecords === false ? 'Continue' : 'Unlock'} if it does not open by itself.
                     </span>
                   </p>
                 )}
 
                 <button
-                  className="btn btn--clay btn--full auth-submit"
+                  className="auth-submit auth-submit--solid"
                   type="submit"
                   disabled={pin.length !== PIN_LENGTH || checking}
                 >
@@ -815,7 +773,7 @@ export function SignIn() {
 
               {__MUNDA_DEMO_AUTH__ && hasRecords === true && (
                 <button type="button" className="auth-switch auth-switch--stacked" onClick={resetDevice}>
-                  Reset this demo phone
+                  Reset this demo device
                 </button>
               )}
 
@@ -824,8 +782,8 @@ export function SignIn() {
                   <Icon name="lock" size={14} />
                   <span>
                     {stage === 'confirm'
-                      ? 'Enter the same four digits again. This code is the only key to the records on this phone.'
-                      : 'No records on this phone yet. Choose four digits you will remember: they create the key, and a forgotten passcode means wiping the phone.'}
+                      ? 'Enter the same four digits again. This code is the only key to the records on this device.'
+                      : 'No records on this device yet. Choose four digits you will remember: they create the key, and a forgotten passcode means wiping the device.'}
                   </span>
                 </p>
               )}
@@ -842,14 +800,12 @@ export function SignIn() {
               </button>
 
               <p className="auth-fine">
-                Records on this phone are encrypted with AES-256 under a key derived from your
-                passcode. The sign-in session is cached here so the phone opens without signal; no
+                Records on this device are encrypted with AES-256 under a key derived from your
+                passcode. The sign-in session is cached here so the device opens without signal; no
                 record leaves it until you sync.
               </p>
             </>
-          )}
-        </div>
-      </main>
-    </div>
+          ))}
+    </AuthShell>
   )
 }

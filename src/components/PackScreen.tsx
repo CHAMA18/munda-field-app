@@ -104,7 +104,7 @@ export function PackScreen({ onOpenProfile }: { onOpenProfile: () => void }) {
 
       <section className="pack-section about">
         <header className="section-head">
-          <h2>On this phone</h2>
+          <h2>On this device</h2>
         </header>
         <dl className="detail-list detail-list--tight">
           <div>
@@ -131,12 +131,12 @@ export function PackScreen({ onOpenProfile }: { onOpenProfile: () => void }) {
           </div>
         </dl>
         <p className="hint">
-          The pack, the household list and every visit are stored on this phone, so a day without
+          The pack, the household list and every visit are stored on this device, so a day without
           signal changes nothing about the visit.
         </p>
         <div className="pref-row">
           <span className="pref-label">
-            <strong>Records on this phone</strong>
+            <strong>Records on this device</strong>
             <span>Encrypted from your field passcode</span>
           </span>
           <span className="chip chip--ok chip--xs">
@@ -145,7 +145,7 @@ export function PackScreen({ onOpenProfile }: { onOpenProfile: () => void }) {
         </div>
 
         <button type="button" className="btn btn--outline" onClick={onOpenProfile}>
-          Manage records on this phone
+          Manage records on this device
         </button>
       </section>
     </div>

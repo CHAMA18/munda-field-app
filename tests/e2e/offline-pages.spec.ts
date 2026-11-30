@@ -33,7 +33,7 @@ test.afterAll(async () => {
 
 const surfaces = [
   { name: 'landing page', path: '/', heading: /The clinic is/ },
-  { name: 'field app', path: '/app.html', heading: 'This phone works for one clinic.' },
+  { name: 'field app', path: '/app.html', heading: 'This device works for one clinic.' },
   { name: 'clinic desk', path: '/clinic.html', heading: 'Sign in to the desk.' },
 ]
 

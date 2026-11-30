@@ -1,4 +1,5 @@
 @import './theme.css';
+@import './auth.css';
 
 /* ---------------------------------------------------------------
    Munda — field app styling
@@ -126,6 +127,7 @@ dl {
 .side {
   width: var(--side-w);
   display: flex;
+  background: var(--side-bg);
   flex-direction: column;
   gap: 20px;
   padding: 30px 20px 24px;
@@ -350,8 +352,8 @@ dl {
   height: 20px;
   padding: 0 6px;
   border-radius: 999px;
-  background: var(--clay);
-  color: #fff7ef;
+  background: var(--clay-solid);
+  color: var(--on-clay);
   font-size: 10px;
   font-weight: 700;
   display: grid;
@@ -555,7 +557,7 @@ dl {
 }
 
 .dot-sep {
-  color: rgba(36, 26, 18, 0.3);
+  color: var(--ink-faint);
   margin: 0 2px;
 }
 
@@ -773,8 +775,8 @@ dl {
 }
 
 .btn--danger {
-  background: var(--clay);
-  color: #fff7f1;
+  background: var(--clay-solid);
+  color: var(--on-clay);
 }
 
 .btn--danger:hover:not(:disabled) {
@@ -1055,6 +1057,15 @@ dl {
   background: linear-gradient(180deg, #fffdf8, #fbf7ec);
 }
 
+/* Not on the district's round: the dashed edge says so before the chip is read. */
+.visit-card--walkin {
+  border-style: dashed;
+}
+
+.walkin-cta {
+  margin: 2px 0 4px;
+}
+
 .visit-time {
   display: flex;
   flex-direction: column;
@@ -1215,8 +1226,8 @@ dl {
   height: 15px;
   padding: 0 4px;
   border-radius: 999px;
-  background: var(--clay);
-  color: #fff;
+  background: var(--clay-solid);
+  color: var(--on-clay);
   font-size: 9px;
   font-weight: 700;
   display: grid;
@@ -1754,8 +1765,8 @@ dl {
 }
 
 .mini-seg button.on--danger {
-  background: var(--clay);
-  color: #fff7f1;
+  background: var(--clay-solid);
+  color: var(--on-clay);
 }
 
 .text-input {
@@ -2870,39 +2881,28 @@ html.cap-native .auth-panel {
 
 /* ---------------- responsive ---------------- */
 
-@media (max-width: 1099px) {
-  .side {
-    display: none;
-  }
+/* A touch-only screen is a phone at any width, so this is the only place the
+   sidebar is taken away; the width-based desk rules below put it back for a
+   real desk window. */
+html[data-device='phone'] .side {
+  display: none;
 }
 
-@media (max-width: 640px) {
-  .app-shell {
-    padding: 0;
-    gap: 0;
-  }
+/* Sheets are the phone's own screens, not cards floating over a desk. Keyed
+   off the device for the same reason as the chrome below: a handheld in
+   landscape is wider than 640px but still opens them full-screen. */
+html[data-device='phone'] .sheet-layer {
+  padding: 0;
+}
 
-  .phone {
-    max-width: none;
-    height: 100dvh;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
-  }
+html[data-device='phone'] .sheet {
+  max-width: none;
+  height: 100dvh;
+  border-radius: 0;
+}
 
-  .sheet-layer {
-    padding: 0;
-  }
-
-  .sheet {
-    max-width: none;
-    height: 100dvh;
-    border-radius: 0;
-  }
-
-  .toast {
-    bottom: calc(84px + env(safe-area-inset-bottom));
-  }
+html[data-device='phone'] .toast {
+  bottom: calc(84px + env(safe-area-inset-bottom));
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2913,392 +2913,6 @@ html.cap-native .auth-panel {
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
-}
-
-/* ===============================================================
-   Sign-in gate
-   =============================================================== */
-
-.auth {
-  min-height: 100dvh;
-  display: grid;
-  grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
-}
-
-.auth-story {
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 30px;
-  padding: 44px;
-  color: #f6eedd;
-  background: #0b1510 url('/video/dawn-poster.jpg') 54% 46% / cover no-repeat;
-}
-
-.auth-story::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(178deg, rgba(7, 14, 10, 0.74) 0%, rgba(7, 14, 10, 0.4) 40%, rgba(7, 14, 10, 0.92) 100%),
-    linear-gradient(90deg, rgba(7, 14, 10, 0.5), transparent 62%);
-}
-
-.auth-story > * {
-  position: relative;
-}
-
-.auth-brand {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.auth-word {
-  font-family: var(--serif);
-  font-size: 27px;
-  font-weight: 600;
-  letter-spacing: -0.035em;
-  color: #faf2e2;
-}
-
-.auth-word span {
-  color: #dd8a63;
-}
-
-.auth-story-copy {
-  margin-top: auto;
-  max-width: 430px;
-}
-
-.auth-eyebrow {
-  font-size: 9.5px;
-  font-weight: 600;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: rgba(246, 238, 221, 0.6);
-}
-
-.auth-story-title {
-  margin-top: 12px;
-  font-size: clamp(34px, 3.5vw, 46px);
-  line-height: 1.02;
-  letter-spacing: -0.035em;
-  font-weight: 500;
-  color: #fbf3e5;
-}
-
-.auth-story-sub {
-  margin-top: 16px;
-  max-width: 40ch;
-  font-size: 13px;
-  line-height: 1.6;
-  color: rgba(246, 238, 221, 0.72);
-}
-
-.auth-story-foot {
-  display: grid;
-  gap: 6px;
-  max-width: 44ch;
-  border-top: 1px solid rgba(246, 238, 221, 0.22);
-  padding-top: 14px;
-  font-size: 10px;
-  line-height: 1.55;
-  color: rgba(246, 238, 221, 0.56);
-}
-
-.auth-panel {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 40px 32px;
-  background:
-    radial-gradient(720px 460px at 100% 0%, #f8e8cd 0%, transparent 62%),
-    var(--paper);
-}
-
-.auth-card {
-  width: 100%;
-  max-width: 402px;
-  margin: 0 auto;
-}
-
-.auth-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 26px;
-  font-size: 11.5px;
-  color: var(--ink-3);
-  text-decoration: none;
-}
-
-.auth-back:hover {
-  color: var(--ink);
-}
-
-.auth-gate-tools {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 18px;
-}
-
-.auth-gate-tools .auth-back,
-.auth-gate-tools .language-picker-label {
-  margin: 0;
-}
-
-.auth-title {
-  margin-top: 9px;
-  font-size: 30px;
-  line-height: 1.08;
-  letter-spacing: -0.028em;
-}
-
-.auth-lede {
-  margin-top: 12px;
-  font-size: 12.5px;
-  line-height: 1.6;
-  color: var(--ink-2);
-}
-
-.auth-id {
-  display: grid;
-  grid-template-columns: 42px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 12px;
-  margin-top: 22px;
-  padding: 12px 14px;
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  box-shadow: var(--shadow-sm);
-}
-
-.auth-avatar {
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 50%;
-  background: var(--leaf);
-  color: #f4efe2;
-  font-family: var(--serif);
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-
-.auth-id-main {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-
-.auth-id-main strong {
-  font-size: 13.5px;
-  font-weight: 600;
-}
-
-.auth-id-main > span {
-  font-size: 10.5px;
-  color: var(--ink-3);
-}
-
-.auth-id-meta {
-  line-height: 1.35;
-}
-
-.auth-id-code {
-  align-self: start;
-  padding-top: 2px;
-  font-size: 9px;
-  letter-spacing: 0.1em;
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-}
-
-.auth-field + .auth-field .auth-label {
-  margin-top: 14px;
-}
-
-.auth-input {
-  width: 100%;
-  height: 46px;
-  padding: 0 13px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--paper);
-  color: var(--ink);
-  font: inherit;
-  font-size: 14px;
-}
-
-.auth-input:focus {
-  outline: none;
-  border-color: var(--clay);
-  box-shadow: 0 0 0 3px rgba(179, 69, 44, 0.12);
-}
-
-.auth-lede--quiet {
-  margin-top: 18px;
-  color: var(--ink-3);
-}
-
-.auth-switch {
-  margin-top: 12px;
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: 11px;
-  color: var(--ink-3);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
-}
-
-.auth-switch:hover {
-  color: var(--ink);
-}
-
-/* A second, separate action under the sign-out link. */
-.auth-switch--stacked {
-  display: block;
-  margin-top: 14px;
-}
-
-/* Sign-in alternatives: Google sits under the password form, registration
-   switches the same form rather than opening a second screen. */
-.auth-divider {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 18px 0 14px;
-}
-
-.auth-divider::before,
-.auth-divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: var(--line-strong);
-}
-
-.auth-divider span {
-  font-size: 9.5px;
-  font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--ink-3);
-}
-
-.auth-google {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-}
-
-.auth-google svg {
-  flex: none;
-}
-
-.auth-switch-line {
-  margin: 14px 0 0;
-  font-size: 11.5px;
-  color: var(--ink-3);
-  text-align: center;
-}
-
-.auth-label-row {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-  margin: 22px 0 8px;
-}
-
-/* Overrides `.auth-field + .auth-field .auth-label` on the second field. */
-.auth-field .auth-label-row .auth-label {
-  margin: 0;
-}
-
-.auth-field + .auth-field .auth-label-row {
-  margin-top: 14px;
-}
-
-.auth-label-row .auth-forgot {
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.auth-label-row .auth-forgot:hover {
-  text-decoration: underline;
-}
-
-.auth-forgot:disabled {
-  color: var(--ink-3);
-  cursor: default;
-}
-
-.auth-reset-sent {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin: 12px 0 0;
-  padding: 10px 12px;
-  border: 1px solid rgba(47, 107, 79, 0.18);
-  border-radius: 12px;
-  background: var(--leaf-soft);
-  color: var(--leaf);
-  font-size: 11px;
-  line-height: 1.45;
-}
-
-.auth-reset-sent svg {
-  flex: none;
-  margin-top: 1px;
-}
-
-.auth-reset-sent strong {
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.auth-link {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-size: inherit;
-  color: var(--clay);
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
-}
-
-.auth-link:hover {
-  color: var(--clay-deep);
-}
-
-.auth-label {
-  display: block;
-  margin: 22px 0 8px;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-  color: var(--ink-3);
 }
 
 .pin-row {
@@ -3345,71 +2959,6 @@ html.cap-native .auth-panel {
   100% {
     transform: none;
   }
-}
-
-.auth-error {
-  margin-top: 10px;
-  font-size: 11.5px;
-  line-height: 1.45;
-  color: var(--clay-deep);
-}
-
-.btn--clay {
-  background: var(--clay);
-  border-color: var(--clay);
-  color: #fff7ef;
-}
-
-.btn--clay:hover {
-  background: var(--clay-deep);
-  border-color: var(--clay-deep);
-}
-
-.btn--clay:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.auth-submit {
-  margin-top: 18px;
-  height: 48px;
-}
-
-.auth-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  margin-top: 14px;
-  padding: 10px 11px;
-  border: 1px solid var(--line);
-  border-radius: 11px;
-  background: var(--paper-deep);
-  font-size: 10.5px;
-  line-height: 1.5;
-  color: var(--ink-2);
-}
-
-.auth-note svg {
-  flex: none;
-  margin-top: 1px;
-  color: var(--leaf);
-}
-
-.auth-hint {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 14px;
-  font-size: 11px;
-  color: var(--ink-3);
-}
-
-.auth-hint-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--amber);
-  flex: none;
 }
 
 .demo-pin {
@@ -4306,34 +3855,6 @@ html.cap-native .auth-panel {
   }
 }
 
-@media (max-width: 860px) {
-  .auth {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .auth-story {
-    height: 208px;
-    padding: 22px;
-  }
-
-  .auth-story-copy,
-  .auth-story-foot {
-    display: none;
-  }
-
-  .auth-panel {
-    padding: 26px 20px 44px;
-  }
-
-  .auth-title {
-    font-size: 26px;
-  }
-
-  .auth-back {
-    margin-bottom: 18px;
-  }
-}
-
 @media (max-width: 380px) {
   .pin-box {
     height: 52px;
@@ -4400,12 +3921,11 @@ body,
 }
 
 @media (min-width: 1100px) {
-  .side {
+  html[data-device='web'] .side {
     display: flex;
     flex: 0 0 var(--side-w);
     height: 100dvh;
     border-right: 1px solid var(--line);
-    background: linear-gradient(180deg, #f9f1e3, #f4ebda);
     overflow-y: auto;
   }
 
@@ -4415,7 +3935,7 @@ body,
   }
 
   /* The sidebar is the navigation on wide screens. */
-  .tabbar {
+  html[data-device='web'] .tabbar {
     display: none;
   }
 }
@@ -4688,16 +4208,6 @@ body,
   }
 }
 
-/* A disabled call to action should not look like a muted version of the live one. */
-.auth-submit:disabled {
-  opacity: 1;
-  background: rgba(36, 26, 18, 0.06);
-  border-color: var(--line);
-  color: var(--ink-3);
-  box-shadow: none;
-  cursor: not-allowed;
-}
-
 /* ===============================================================
    Appearance switch
    =============================================================== */
@@ -4902,10 +4412,6 @@ body,
 }
 
 /* sidebar */
-
-[data-theme='dark'] .side {
-  background: linear-gradient(180deg, #1a1610, #15110c);
-}
 
 [data-theme='dark'] .side-round,
 [data-theme='dark'] .side-signal {
@@ -5112,18 +4618,6 @@ body,
 [data-theme='dark'] .side-round-flag {
   background: rgba(179, 69, 44, 0.22);
   color: #f0b9a5;
-}
-
-[data-theme='dark'] .auth-submit:disabled {
-  background: rgba(246, 239, 226, 0.06);
-  border-color: var(--line);
-  color: var(--ink-3);
-}
-
-[data-theme='dark'] .auth-panel {
-  background:
-    radial-gradient(720px 460px at 100% 0%, #2b2218 0%, transparent 62%),
-    var(--paper);
 }
 
 [data-theme='dark'] .pin-box:focus {
@@ -5400,11 +4894,11 @@ body,
 }
 
 @media (min-width: 900px) {
-  .app-shell--rail .tabbar {
+  html[data-device='web'] .app-shell--rail .tabbar {
     display: none;
   }
 
-  .app-shell--rail .side {
+  html[data-device='web'] .app-shell--rail .side {
     display: flex;
     flex: 0 0 var(--rail-w);
     width: var(--rail-w);
@@ -5413,7 +4907,6 @@ body,
     gap: 14px;
     padding: 16px 8px 14px;
     border-right: 1px solid var(--line);
-    background: linear-gradient(180deg, #f9f1e3, #f4ebda);
     overflow: visible;
   }
 
@@ -5510,6 +5003,28 @@ body,
   }
 }
 
+/* Inverse accents stay cream in dark mode: a light fill carrying dark ink. They
+   are restated here so a cream surface is always a decision, never a leftover —
+   `tests/theme-literals.test.ts` requires this counterpart. */
+[data-theme='dark'] .sync-hero .btn--primary {
+  background: #f7efdf;
+  color: #22301f;
+}
+
+[data-theme='dark'] .sync-hero .btn--primary:hover:not(:disabled) {
+  background: #fffaf0;
+}
+
+[data-theme='dark'] .db-next-go {
+  background: #f6eedd;
+  color: #22301f;
+}
+
+[data-theme='dark'] .profile-avatar {
+  background: #f4e8d3;
+  color: #22301f;
+}
+
 [data-theme='dark'] .side-collapse {
   background: rgba(246, 239, 226, 0.05);
   border-color: var(--line);
@@ -5586,11 +5101,11 @@ body,
    queries, not JavaScript, decide it. */
 
 @media (min-width: 900px) and (max-width: 1099px) {
-  .tabbar {
+  html[data-device='web'] .tabbar {
     display: none;
   }
 
-  .side {
+  html[data-device='web'] .side {
     display: flex;
     flex: 0 0 var(--rail-w);
     width: var(--rail-w);
@@ -5599,7 +5114,6 @@ body,
     gap: 14px;
     padding: 16px 8px 14px;
     border-right: 1px solid var(--line);
-    background: linear-gradient(180deg, #f9f1e3, #f4ebda);
     overflow: visible;
   }
 
@@ -6123,37 +5637,58 @@ body,
 }
 
 /* ---------------- phone section drawer ----------------
-   Six labelled tabs on a 360px bar left every label unreadable. Below
-   900px the bar keeps the four the round reaches for and the rest move
-   into a drawer opened from the header. */
+   Six labelled tabs on a 360px bar left every label unreadable. On a phone
+   the bar keeps the four the round reaches for and the rest move into a
+   drawer opened from the header. `data-device` is set in src/lib/device.ts. */
 
 .hdr-menu {
   display: none;
 }
 
-@media (max-width: 899px) {
-  .hdr-menu {
-    display: grid;
-    place-items: center;
-    flex: none;
-    width: 44px;
-    height: 44px;
-    margin-top: -4px;
-    border: 1px solid var(--line-strong);
-    border-radius: 12px;
-    background: var(--card);
-    color: var(--ink);
-    cursor: pointer;
+/* Keyed off the device, not the window: a handheld in landscape keeps the
+   header drawer even when it is wider than a phone window. */
+html[data-device='phone'] .hdr-menu {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-top: -4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+html[data-device='phone'] .hdr-id {
+  flex: 1;
+}
+
+/* The drawer carries these two on a phone. */
+html[data-device='phone'] .tabbar .tab[data-tab='pack'],
+html[data-device='phone'] .tabbar .tab[data-tab='profile'] {
+  display: none;
+}
+
+/* A phone in landscape is wide but only ~360px tall. Squeeze the vertical
+   chrome — the header, the gate banner and the tabs — so the first card is
+   visible without scrolling. Content itself is untouched. */
+@media (max-height: 520px) {
+  html[data-device='phone'] .app-header {
+    padding-block: 8px;
   }
 
-  .hdr-id {
-    flex: 1;
-  }
-
-  /* The drawer carries these two on a phone. */
-  .tabbar .tab[data-tab='pack'],
-  .tabbar .tab[data-tab='profile'] {
+  html[data-device='phone'] .app-header .eyebrow {
     display: none;
+  }
+
+  html[data-device='phone'] .hdr-id h1 {
+    font-size: 19px;
+  }
+
+  html[data-device='phone'] .tab {
+    min-height: 46px;
   }
 }
 
@@ -6270,8 +5805,8 @@ body,
   height: 20px;
   padding: 0 6px;
   border-radius: 999px;
-  background: var(--clay);
-  color: #fff;
+  background: var(--clay-solid);
+  color: var(--on-clay);
   font-size: 10px;
   font-weight: 700;
 }
@@ -6279,6 +5814,19 @@ body,
 .drawer-link--on .drawer-badge {
   background: var(--paper);
   color: var(--ink);
+}
+
+.drawer-account {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.drawer-link--signout {
+  color: var(--clay);
 }
 
 .round-editor {

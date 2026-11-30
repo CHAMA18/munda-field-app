@@ -11,7 +11,7 @@ export type SignInRole = 'worker' | 'clinic' | 'admin'
 export interface DemoSignIn {
   email: string
   password: string
-  /** Only the field worker has a demo phone passcode. */
+  /** Only the field worker has a demo device passcode. */
   passcode?: string
 }
 

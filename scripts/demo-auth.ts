@@ -22,6 +22,11 @@ const accounts = {
     email: 'admin@munda-demo.test', password: 'DemoAdmin!2026',
     roster: { role: 'admin', name: 'Demo District Administrator', clinicIds: [clinicId] },
   },
+  /** Unverified on purpose: signs in to the email-confirmation screens. */
+  pending: {
+    email: 'pending@munda-demo.test', password: 'DemoPending!2026', verified: false,
+    roster: { role: 'clinic', name: 'Demo Pending Staff', clinicId, clinicName },
+  },
 } as const
 
 export const demoRoster = JSON.stringify(Object.fromEntries(Object.values(accounts).map(({ email, roster }) => [email, roster])))
@@ -34,11 +39,17 @@ export function demoCredentials(role: string | null) {
 
 export async function seedDemoAccounts() {
   try {
-    for (const { email, password, roster } of Object.values(accounts)) {
+    for (const account of Object.values(accounts)) {
+      const { email, password, roster } = account
       const response = await fetch(`${authApi}/projects/${demoProject}/accounts`, {
         method: 'POST',
         headers: { authorization: 'Bearer owner', 'content-type': 'application/json' },
-        body: JSON.stringify({ email, password, emailVerified: true, displayName: roster.name }),
+        body: JSON.stringify({
+          email,
+          password,
+          emailVerified: 'verified' in account ? account.verified : true,
+          displayName: roster.name,
+        }),
         signal: AbortSignal.timeout(5_000),
       })
       if (response.ok) continue

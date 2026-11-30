@@ -54,7 +54,7 @@ h1, h2, p, dl, dd { margin: 0; }
 .admin-hero h1 + p { margin-top: 11px; color: var(--ink-2); max-width: 365px; font-size: 15px; line-height: 1.55; }
 .admin-hero .admin-button { margin-top: 19px; }
 .admin-hero-art { pointer-events: none; position: absolute; inset: 0 0 0 auto; width: 54%; overflow: hidden; color: var(--clay); mask-image: linear-gradient(to right, transparent, #000 38%); }
-.admin-hero-art::before, .admin-gate-cover::before { content: ''; position: absolute; inset: -90% -29% -90% -25%; transform: rotate(-15deg); background: repeating-radial-gradient(ellipse at 58% 52%, transparent 0 26px, currentColor 27px, transparent 28px 40px); opacity: .18; }
+.admin-hero-art::before { content: ''; position: absolute; inset: -90% -29% -90% -25%; transform: rotate(-15deg); background: repeating-radial-gradient(ellipse at 58% 52%, transparent 0 26px, currentColor 27px, transparent 28px 40px); opacity: .18; }
 .admin-hero-orbit { display: grid; place-items: center; position: absolute; top: 50%; right: 20%; transform: translateY(-50%); width: 108px; aspect-ratio: 1; border-radius: 50%; background: var(--card); border: 1px solid var(--line); box-shadow: 0 0 0 12px var(--clay-soft), var(--shadow-md); }
 .admin-hero-orbit img { width: 76px; height: 76px; border-radius: 50%; }
 
@@ -122,9 +122,9 @@ h1, h2, p, dl, dd { margin: 0; }
 .admin-filters label { max-width: 100%; }
 .admin-search { position: relative; display: flex; align-items: center; flex: 1 1 205px; }
 .admin-search svg { position: absolute; left: 11px; pointer-events: none; color: var(--ink-3); }
-.admin-search input, .admin-filters select, .admin-records select, .admin-login input { min-height: 40px; max-width: 100%; border: 1px solid var(--line-strong); border-radius: 9px; padding: 8px 10px; background: var(--card); }
+.admin-search input, .admin-filters select, .admin-records select { min-height: 40px; max-width: 100%; border: 1px solid var(--line-strong); border-radius: 9px; padding: 8px 10px; background: var(--card); }
 .admin-search input { padding-left: 36px; width: 100%; }
-.admin-search input::placeholder, .admin-login input::placeholder { color: var(--ink-3); }
+.admin-search input::placeholder { color: var(--ink-3); }
 .admin-filters select { max-width: min(218px, 100%); font-size: 12px; }
 .admin-table-wrap { overflow-x: auto; }
 .admin-people table { width: 100%; border-collapse: collapse; text-align: left; }
@@ -152,30 +152,11 @@ h1, h2, p, dl, dd { margin: 0; }
 .admin-dialog p { margin-block: 8px; color: var(--ink-3); }
 .admin-dialog-actions { margin-top: 19px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 
-.admin-gate { min-height: 100dvh; display: grid; grid-template-columns: 1fr minmax(405px, .86fr); }
-.admin-gate-cover { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; padding: clamp(28px, 5vw, 75px); gap: 44px; background: linear-gradient(138deg, var(--card), var(--paper-deep) 58%, var(--clay-soft)); border-inline-end: 1px solid var(--line); }
-.admin-gate-cover::before { z-index: -1; color: var(--clay); opacity: .12; mask-image: linear-gradient(125deg, transparent 42%, #000 77%); }
-.admin-gate-caption { max-width: 500px; }
-.admin-gate-caption > svg { color: var(--clay); margin-bottom: 11px; }
-.admin-gate-caption h1 { margin-bottom: 14px; font-size: clamp(42px, 6vw, 79px); line-height: 1.01; letter-spacing: -.065em; font-weight: 820; }
-.admin-gate-caption p { max-width: 350px; font-size: 16px; color: var(--ink-2); line-height: 1.58; }
-.admin-gate-cover > a:last-child { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; width: max-content; color: var(--clay-deep); }
-.admin-gate-main { align-self: center; justify-self: center; width: min(100%, 475px); padding: 32px; }
-.admin-login { display: grid; gap: 10px; }
-.admin-login h2 { font-size: clamp(27px, 3vw, 38px); line-height: 1.1; letter-spacing: -.063em; }
-.admin-login p { color: var(--ink-3); line-height: 1.5; margin-bottom: 7px; overflow-wrap: anywhere; }
-.admin-login label { font-weight: 750; font-size: 12px; }
-.admin-login input { width: 100%; min-height: 44px; margin-bottom: 5px; }
-.admin-login .admin-button { min-height: 43px; }
-.admin-login-icon { display: grid; place-items: center; width: 43px; height: 43px; margin-bottom: 2px; border-radius: 12px; background: var(--clay-soft); color: var(--clay-deep); }
-.admin-password-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.admin-password-label button { color: var(--clay-deep); font-size: 12px; background: transparent; border: 0; padding: 2px 0; text-decoration: underline; }
 
 .admin-appearance { display: inline-flex; gap: 2px; flex: none; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
 .admin-appearance button { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 6px; color: var(--ink-3); background: transparent; }
 .admin-appearance button:hover { background: var(--paper-deep); }
 .admin-appearance button[aria-pressed='true'] { color: var(--clay-deep); background: var(--clay-soft); }
-.admin-gate-tools { display: flex; justify-content: flex-end; margin-bottom: 20px; }
 
 .admin-records { margin-bottom: 17px; }
 .admin-record-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0 19px 13px; padding: 0; list-style: none; }
@@ -184,34 +165,75 @@ h1, h2, p, dl, dd { margin: 0; }
 .admin-record-metrics strong { display: block; font-size: 24px; font-weight: 820; line-height: 1.1; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .admin-records-state { min-height: 62px; display: flex; align-items: center; margin: 0 19px 15px; padding: 9px 13px; border-radius: 10px; color: var(--ink-2); background: var(--paper-deep); }
 
+/* The rail holds six sections. On a phone they wrapped into three rows above
+   the page, so a menu button opens them as a drawer instead. */
+.admin-menu { display: none; }
+
+.admin-drawer-scrim { position: fixed; inset: 0; z-index: 70; border: 0; padding: 0; background: rgba(24, 16, 10, 0.42); backdrop-filter: blur(2px); }
+.admin-drawer { position: fixed; z-index: 71; inset: 0 auto 0 0; width: min(320px, 84vw); display: flex; flex-direction: column; gap: 12px; padding: max(16px, env(safe-area-inset-top)) 14px calc(16px + env(safe-area-inset-bottom)); border-right: 1px solid var(--line); background: var(--paper); box-shadow: 18px 0 40px rgba(24, 16, 10, 0.18); overflow-y: auto; animation: admin-drawer-in 0.18s ease-out; }
+@keyframes admin-drawer-in { from { transform: translateX(-14px); opacity: 0.5; } to { transform: none; opacity: 1; } }
+.admin-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 2px 4px 4px; }
+.admin-drawer-title { font-size: 10px; font-weight: 700; letter-spacing: 0.13em; text-transform: uppercase; color: var(--ink-3); }
+.admin-drawer-nav { display: flex; flex-direction: column; gap: 3px; }
+.admin-drawer-link { display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 0 11px; border: 1px solid transparent; border-radius: 12px; background: none; color: var(--ink-2); font: inherit; font-weight: 650; text-align: left; }
+.admin-drawer-link:hover { background: var(--card); color: var(--ink); }
+.admin-drawer-link[aria-current='page'] { border-color: var(--line); background: var(--clay-soft); color: var(--clay-deep); }
+.admin-drawer-link > svg:last-child { margin-left: auto; }
+.admin-drawer-foot { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); }
+/* The drawer's own controls: the theme switch the topbar shows and the
+   sign-out the rail keeps in its account footer, both one thumb from the menu. */
+.admin-drawer-account { display: flex; flex-direction: column; gap: 3px; margin-bottom: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.admin-drawer-account .admin-drawer-title { padding: 0 11px 4px; }
+.admin-drawer-link--signout { color: var(--clay-deep); }
+.admin-drawer-link--signout:hover { background: var(--clay-soft); color: var(--clay-deep); }
+
 @media (max-width: 1080px) {
   .admin-shell { grid-template-columns: 198px minmax(0, 1fr); }
   .admin-rail { padding-inline: 13px; }
+  /* The 198px rail leaves the account name under 76px, so "Administrator" broke
+     mid-word. A few pixels of gap and a smaller sign-out button keep it whole. */
+  .admin-rail-account { gap: 7px; }
+  .admin-rail-account .admin-icon-button { width: 30px; height: 30px; }
   .admin-stat { padding-inline: 10px; gap: 8px; }
   .admin-stat-icon { width: 34px; height: 34px; }
   .admin-stat > svg:last-child { display: none; }
   .admin-clinic-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-width: 800px) {
-  .admin-shell { display: block; }
-  .admin-rail { position: relative; display: grid; height: auto; padding: 15px 20px 10px; gap: 11px; }
-  .admin-rail .admin-brand { margin: 0; }
-  .admin-rail nav { display: flex; flex-wrap: wrap; }
-  .admin-rail nav button { width: auto; padding: 8px 10px; gap: 7px; }
-  .admin-rail nav button > svg:last-child:not(:first-child) { display: none; }
-  .admin-rail-footer { position: absolute; inset: 12px 14px auto auto; }
-  .admin-rail-footer > a, .admin-rail-account > .admin-avatar, .admin-rail-account > span:nth-child(2) { display: none; }
-  .admin-rail-account { border: 0; padding: 0; }
-  .admin-topbar { min-height: 50px; }
-  .admin-content { padding-top: 17px; }
-  .admin-hero { min-height: 206px; }
-  .admin-overview-grid { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 12px; }
-  .admin-gate { grid-template-columns: minmax(0, 1fr); }
-  .admin-gate-cover { padding: 24px; gap: 22px; }
-  .admin-gate-caption h1 { font-size: clamp(34px, 7vw, 48px); }
-  .admin-gate-caption > svg { display: none; }
-  .admin-gate-main { padding: 26px 24px 40px; }
+/* Phone layout follows the device, not just the window: the installed app and a
+   handheld in landscape get the drawer too (src/lib/device.ts). */
+html[data-device='phone'] .admin-shell { display: block; }
+html[data-device='phone'] .admin-rail { position: relative; display: grid; height: auto; padding: 15px 20px 10px; gap: 11px; }
+html[data-device='phone'] .admin-rail .admin-brand { margin: 0; }
+html[data-device='phone'] .admin-rail nav { display: none; }
+html[data-device='phone'] .admin-menu { display: grid; place-items: center; flex: none; width: 38px; height: 38px; padding: 0; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--card); color: var(--ink); }
+html[data-device='phone'] .admin-breadcrumb { flex: 1; }
+html[data-device='phone'] .admin-rail-footer { position: absolute; inset: 12px 14px auto auto; }
+html[data-device='phone'] .admin-rail-footer > a,
+html[data-device='phone'] .admin-rail-account > .admin-avatar,
+html[data-device='phone'] .admin-rail-account > span:nth-child(2) { display: none; }
+html[data-device='phone'] .admin-rail-account { border: 0; padding: 0; }
+html[data-device='phone'] .admin-topbar { min-height: 50px; }
+html[data-device='phone'] .admin-content { padding-top: 17px; }
+html[data-device='phone'] .admin-hero { min-height: 206px; }
+/* Two columns on a phone in landscape; the narrow block below takes over
+   under 571px, where it wins on order and specificity. */
+@media (min-width: 571px) {
+  html[data-device='phone'] .admin-overview-grid { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: 12px; }
 }
+/* A touch screen uses fingers at desk widths too: the filters and row actions
+   get the 44px floor the rest of the phone chrome has. */
+html[data-device='phone'] .admin-filters select,
+html[data-device='phone'] .admin-search input,
+html[data-device='phone'] .admin-row-action { min-height: 44px; }
+
+/* A phone in landscape: the rail, hero and gate fold up so the page beneath
+   starts near the top of the screen. */
+@media (max-height: 520px) {
+  html[data-device='phone'] .admin-rail { padding-block: 9px; }
+  html[data-device='phone'] .admin-hero { min-height: 150px; }
+  html[data-device='phone'] .admin-hero-art { display: none; }
+}
+
 @media (max-width: 570px) {
   .admin-content, .admin-topbar { padding-inline: 14px; }
   .admin-topbar, .admin-top-tools { gap: 6px; }
@@ -222,7 +244,6 @@ h1, h2, p, dl, dd { margin: 0; }
   .admin-record-metrics > li { flex-direction: column; align-items: flex-start; gap: 4px; padding: 9px; }
   .admin-record-metrics strong { font-size: 21px; }
   .admin-records-state { margin-inline: 13px; }
-  .admin-rail { padding-inline: 14px; }
   .admin-hero-copy { padding: 21px 17px; }
   .admin-hero-art { width: 68%; opacity: .65; }
   .admin-hero-orbit { display: none; }

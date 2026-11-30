@@ -37,7 +37,7 @@ const OPINION_LABEL = {
 } as const
 
 /**
- * Everything that leaves the phone for the clinic: the referrals with their
+ * Everything that leaves the device for the clinic: the referrals with their
  * location and trigger, and the second opinions with the clinic's reply. The
  * queue itself is sent from Sync; this is the record of what is in it.
  */
@@ -197,7 +197,7 @@ export function ReferralsScreen({ onOpenSync }: { onOpenSync: () => void }) {
 
       <p className="screen-foot-note">
         <Icon name="shield" size={14} /> Names, phone numbers and landmarks stay in the encrypted
-        record on this phone. The clinic resolves the household from its id.
+        record on this device. The clinic resolves the household from its id.
       </p>
     </div>
   )

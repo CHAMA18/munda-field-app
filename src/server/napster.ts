@@ -1,4 +1,6 @@
 import { ASSISTANT_PATHS } from '../lib/assistant'
+import type { AssistantSessionProfile } from '../lib/assistantProfile'
+import { readToolIds } from '../lib/assistantTools'
 import type { SignInRole } from '../lib/credentials'
 import { claimSession, releaseSession, type SessionQuotaEnv } from './sessionQuota'
 
@@ -33,6 +35,37 @@ export class NapsterError extends Error {
 interface ConnectionRequest {
   channelType: 'websocket' | 'webrtc'
   modality?: 'text'
+  externalClientId?: string
+  externalClientProfile?: Record<string, unknown>
+  tags?: Record<string, string>
+  initialSpeech?: string
+  /** Implicit tools the agent may call during this session. */
+  functions?: string[]
+}
+
+/** What a session carries beyond its channel: who it is for, and what it knows. */
+export type AssistantSessionContext = AssistantSessionProfile
+
+const CLIENT_ID = /^[A-Za-z0-9_-]{1,32}$/
+const OPENING_LIMIT = 600
+
+/** The connection body, with only the session context that is valid and useful. */
+export function connectionBody(
+  channelType: ConnectionRequest['channelType'],
+  context?: Partial<AssistantSessionContext>,
+  modality?: 'text',
+  tools?: string,
+): ConnectionRequest {
+  const body: ConnectionRequest = { channelType }
+  const functions = readToolIds(tools)
+  if (functions.length) body.functions = functions
+  if (modality) body.modality = modality
+  if (context?.clientId && CLIENT_ID.test(context.clientId)) body.externalClientId = context.clientId
+  if (context?.profile && Object.keys(context.profile).length) body.externalClientProfile = context.profile
+  if (context?.tags && Object.keys(context.tags).length) body.tags = context.tags
+  const opening = context?.opening?.trim()
+  if (opening) body.initialSpeech = opening.slice(0, OPENING_LIMIT)
+  return body
 }
 
 interface ConnectionToken {
@@ -90,8 +123,13 @@ async function createConnection(
 }
 
 /** One text session: the socket URL the browser opens. */
-async function openNapsterConnection(key: string, agentId: string): Promise<string> {
-  const { token } = await createConnection(key, agentId, { channelType: 'websocket', modality: 'text' })
+async function openNapsterConnection(
+  key: string,
+  agentId: string,
+  context?: AssistantSessionContext,
+  tools?: string,
+): Promise<string> {
+  const { token } = await createConnection(key, agentId, connectionBody('websocket', context, 'text', tools))
 
   let payload: { url?: unknown }
   try {
@@ -128,8 +166,10 @@ export interface NapsterVideoSession {
 async function openNapsterVideoConnection(
   key: string,
   agentId: string,
+  context?: AssistantSessionContext,
+  tools?: string,
 ): Promise<NapsterVideoSession> {
-  const { token, connectionId } = await createConnection(key, agentId, { channelType: 'webrtc' })
+  const { token, connectionId } = await createConnection(key, agentId, connectionBody('webrtc', context, undefined, tools))
   if (!connectionId) throw new NapsterError(502, 'Napster returned an incomplete video session.')
   return { token, connectionId }
 }
@@ -141,6 +181,9 @@ export async function startNapsterSession(
   channel: 'chat' | 'video',
   key: string,
   agent: string,
+  context?: AssistantSessionContext,
+  /** Comma-separated implicit tool ids; unset means a plain conversation. */
+  tools?: string,
 ): Promise<{ url: string } | NapsterVideoSession> {
   const claim = await claimSession(env, email, channel).catch(() => {
     throw new NapsterError(503, 'The assistant session limit could not be checked. Try again shortly.')
@@ -149,8 +192,8 @@ export async function startNapsterSession(
 
   try {
     return channel === 'chat'
-      ? { url: await openNapsterConnection(key, agent) }
-      : await openNapsterVideoConnection(key, agent)
+      ? { url: await openNapsterConnection(key, agent, context, tools) }
+      : await openNapsterVideoConnection(key, agent, context, tools)
   } catch (error) {
     await releaseSession(env, claim.id).catch(() => {})
     throw error

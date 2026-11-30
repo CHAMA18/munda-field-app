@@ -9,20 +9,26 @@ import { DEFAULT_LOCALE, readDeskLocale, t, writeDeskLocale, type Locale, type M
 import { ClinicFreshness, ClinicRecords } from './ClinicRecords'
 import { AccountDialog, roleLabel, type AccountDialogTarget } from './AccountDialog'
 import { AccessHistory } from './AccessHistory'
+import { Rounds } from './Rounds'
 import { AssistantChat } from '../components/AssistantChat'
 import { AssistantBubble } from '../components/AssistantBubble'
 import { AssistantUsage } from './AssistantUsage'
+import { useDrawerDismissal } from '../components/useDrawerDismissal'
+import { readThemePreference, useDocumentTheme, useSharedThemePreference, type Theme } from '../lib/theme'
 
-type Page = 'overview' | 'people' | 'clinics' | 'history' | 'assistant' | 'languages'
+type Page = 'overview' | 'people' | 'clinics' | 'rounds' | 'history' | 'assistant' | 'languages'
 type Filters = { query: string; clinic: string; role: 'all' | AdminPerson['role']; status: 'all' | 'active' | 'off' }
 const emptyFilters: Filters = { query: '', clinic: 'all', role: 'all', status: 'all' }
-const pages: { id: Page; key: MessageKey; icon: IconName }[] = [
-  { id: 'overview', key: 'nav.overview', icon: 'grid' },
-  { id: 'people', key: 'nav.people', icon: 'user' },
-  { id: 'clinics', key: 'nav.clinics', icon: 'home' },
-  { id: 'history', key: 'nav.history', icon: 'clock' },
-  { id: 'assistant', key: 'nav.assistant', icon: 'message' },
-  { id: 'languages', key: 'nav.languages', icon: 'globe' },
+// A page with no catalogue key yet shows its English label on every desk, the
+// same way the round editor does; translating it needs all 22 packs to agree.
+const pages: { id: Page; key?: MessageKey; label: string; icon: IconName }[] = [
+  { id: 'overview', key: 'nav.overview', label: 'Overview', icon: 'grid' },
+  { id: 'people', key: 'nav.people', label: 'People', icon: 'user' },
+  { id: 'clinics', key: 'nav.clinics', label: 'Clinics', icon: 'home' },
+  { id: 'rounds', label: 'Rounds', icon: 'sync' },
+  { id: 'history', key: 'nav.history', label: 'Access history', icon: 'clock' },
+  { id: 'assistant', key: 'nav.assistant', label: 'Assistant', icon: 'message' },
+  { id: 'languages', key: 'nav.languages', label: 'Languages', icon: 'globe' },
 ]
 const pageSize = 10
 const dateFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
@@ -36,9 +42,14 @@ export function Brand({ language = DEFAULT_LOCALE }: { language?: Locale }) {
   </a>
 }
 
-type WorkspaceProps = { uid: string; onSignOut: () => void; onDenied: (message: string) => void }
+type WorkspaceProps = {
+  uid: string
+  onSignOut: () => void
+  onLock: () => void
+  onDenied: (message: string) => void
+}
 
-export function Workspace({ uid, onSignOut, onDenied }: WorkspaceProps) {
+export function Workspace({ uid, onSignOut, onLock, onDenied }: WorkspaceProps) {
   const [page, setPage] = useState<Page>('overview')
   // The desk's own reading language. Packs only tint chrome, never clinical text.
   const [language, setLanguage] = useState<Locale>(() => readDeskLocale('admin'))
@@ -46,6 +57,11 @@ export function Workspace({ uid, onSignOut, onDenied }: WorkspaceProps) {
     setLanguage(next)
     writeDeskLocale('admin', next)
   }
+  // One theme for the workspace: the topbar switch and the drawer row share it,
+  // and it is the same stored preference the sign-in screen and other portals use.
+  const [theme, setTheme] = useState<Theme>(() => readThemePreference() ?? 'light')
+  useDocumentTheme(theme)
+  useSharedThemePreference(setTheme)
   const [filters, setFilters] = useState<Filters>(emptyFilters)
   const [data, setData] = useState<AdminRoster | null>(null)
   const [loading, setLoading] = useState(true)
@@ -55,6 +71,8 @@ export function Workspace({ uid, onSignOut, onDenied }: WorkspaceProps) {
   const [target, setTarget] = useState<AccountDialogTarget | null>(null)
   const [stale, setStale] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [drawer, setDrawer] = useState(false)
+  const { closeRef: drawerClose, dialogRef: drawerDialog } = useDrawerDismissal(drawer, () => setDrawer(false))
   const request = useRef<AbortController | null>(null)
 
   const load = useCallback(async () => {
@@ -142,8 +160,8 @@ export function Workspace({ uid, onSignOut, onDenied }: WorkspaceProps) {
     <aside className="admin-rail">
       <Brand language={language} />
       <nav aria-label="Administration">
-        {pages.map(({ id, key, icon }) => <button type="button" key={id} aria-current={page === id ? 'page' : undefined} onClick={() => setPage(id)}>
-          <Icon name={icon} size={19} /><span lang={language}>{t(language, key)}</span>{page === id && <Icon name="chevron" size={15} />}
+        {pages.map(({ id, key, label, icon }) => <button type="button" key={id} aria-current={page === id ? 'page' : undefined} onClick={() => setPage(id)}>
+          <Icon name={icon} size={19} /><span lang={language}>{key ? t(language, key) : label}</span>{page === id && <Icon name="chevron" size={15} />}
         </button>)}
       </nav>
       <div className="admin-rail-footer">
@@ -158,9 +176,13 @@ export function Workspace({ uid, onSignOut, onDenied }: WorkspaceProps) {
 
     <div className="admin-body">
       <header className="admin-topbar">
-        <div className="admin-breadcrumb"><Icon name={current.icon} size={18} /><span lang={language}>{t(language, current.key)}</span></div>
+        <button className="admin-menu" type="button" lang={language} aria-label={t(language, 'nav.openSections')}
+          aria-expanded={drawer} aria-controls="admin-drawer" onClick={() => setDrawer(true)}>
+          <Icon name="menu" size={19} />
+        </button>
+        <div className="admin-breadcrumb"><Icon name={current.icon} size={18} /><span lang={language}>{current.key ? t(language, current.key) : current.label}</span></div>
         <div className="admin-top-tools">
-          <Appearance />
+          <Appearance theme={theme} onTheme={setTheme} />
           <button className="admin-button admin-button--outline" type="button" lang={language} onClick={() => void load()} disabled={loading || saving}>
             <Icon name="sync" size={16} /> {t(language, 'common.refresh')}
           </button>
@@ -169,7 +191,7 @@ export function Workspace({ uid, onSignOut, onDenied }: WorkspaceProps) {
       <main id="admin-main" className="admin-content" tabIndex={-1}>
         {error && !target && <div className="admin-alert" role="alert">{error}{refreshFailed && data && ' Showing the last loaded roster.'}</div>}
         {notice && <div className="admin-feedback" role="status"><Icon name="check" size={17} /> {notice}</div>}
-        {page === 'languages' ? <Languages language={language} onChange={changeLanguage} uid={uid} onDenied={onDenied} /> : page === 'assistant' ? <div className="admin-assistant-page">
+        {page === 'rounds' ? <Rounds uid={uid} onDenied={onDenied} /> : page === 'languages' ? <Languages language={language} onChange={changeLanguage} uid={uid} onDenied={onDenied} /> : page === 'assistant' ? <div className="admin-assistant-page">
           <header className="admin-page-head"><h1 lang={language}>{t(language, 'nav.assistant')}</h1></header>
           <AssistantUsage uid={uid} onDenied={onDenied} />
           <AssistantChat surface="admin" uid={uid} onOpenFallback={() => showPeople()} onDenied={onDenied} />
@@ -184,6 +206,67 @@ export function Workspace({ uid, onSignOut, onDenied }: WorkspaceProps) {
     </div>
     {target && data && <AccountDialog target={target} clinics={data.clinics} error={error} stale={stale} saving={saving}
       onCancel={() => openAccount(null)} onRefresh={() => { openAccount(null); void load() }} onConfirm={(change) => void changeRoster(change)} />}
+    {drawer && <>
+      <button className="admin-drawer-scrim" type="button" tabIndex={-1} lang={language}
+        aria-label={t(language, 'nav.closeSections')} onClick={() => setDrawer(false)} />
+      <aside id="admin-drawer" ref={drawerDialog} className="admin-drawer" role="dialog" aria-modal="true" lang={language}
+        aria-label={t(language, 'nav.sections')}>
+        <div className="admin-drawer-head">
+          <p className="admin-drawer-title">{t(language, 'nav.sections')}</p>
+          <button ref={drawerClose} className="admin-icon-button" type="button"
+            aria-label={t(language, 'nav.closeSections')} onClick={() => setDrawer(false)}>
+            <Icon name="close" size={17} />
+          </button>
+        </div>
+        <nav className="admin-drawer-nav">
+          {pages.map(({ id, key, label, icon }) => <button type="button" key={id} className="admin-drawer-link"
+            aria-current={page === id ? 'page' : undefined}
+            onClick={() => { setPage(id); setDrawer(false) }}>
+            <Icon name={icon} size={19} /><span lang={language}>{key ? t(language, key) : label}</span>
+            {page === id && <Icon name="chevron" size={15} />}
+          </button>)}
+        </nav>
+        <div className="admin-drawer-foot">
+          <div className="admin-drawer-account">
+            <p className="admin-drawer-title">This device</p>
+            <button
+              type="button"
+              className="admin-drawer-link"
+              aria-pressed={theme === 'dark'}
+              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+            >
+              <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={19} />
+              <span>{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
+            </button>
+            <button
+              type="button"
+              className="admin-drawer-link"
+              onClick={() => {
+                setDrawer(false)
+                onLock()
+              }}
+            >
+              <Icon name="lock" size={19} />
+              <span>Lock now</span>
+            </button>
+            <button
+              type="button"
+              className="admin-drawer-link admin-drawer-link--signout"
+              onClick={() => {
+                setDrawer(false)
+                onSignOut()
+              }}
+            >
+              <Icon name="logout" size={19} />
+              <span lang={language}>{t(language, 'common.signOut')}</span>
+            </button>
+          </div>
+          <a className="admin-drawer-link" href="/clinic.html" lang={language}>
+            <Icon name="home" size={19} />{t(language, 'clinic.desk')}<Icon name="refer" size={15} />
+          </a>
+        </div>
+      </aside>
+    </>}
     <AssistantBubble surface="admin" uid={uid} onOpenFallback={() => showPeople()} onDenied={onDenied} />
   </div>
 }

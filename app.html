@@ -9,10 +9,24 @@
       content="Munda field app — offline maternal and child health visits for community health workers."
     />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="preload" href="/fonts/Satoshi-Variable.woff2" as="font" type="font/woff2" crossorigin />
     <title>Munda · Field app</title>
     <script>
+      // Narrow screen or web before the module loads, so a narrow window never paints the desk
+      // layout (src/lib/device.ts refines this from the pointer). The width is
+      // the field app's breakpoint; tests/deviceContract.test.ts keeps the two
+      // in step. `?device=phone|web` overrides it for QA and support.
+      try {
+        var asked = new URLSearchParams(location.search).get('device')
+        if (asked === 'phone' || asked === 'web') sessionStorage.setItem('munda-device', asked)
+        else if (asked === 'auto') sessionStorage.removeItem('munda-device')
+        var forced = sessionStorage.getItem('munda-device')
+        if (forced === 'phone' || forced === 'web') document.documentElement.dataset.device = forced
+        else if (window.innerWidth <= 899) document.documentElement.dataset.device = 'phone'
+      } catch (error) {}
+
       // Keep Android on Capacitor's native padding path. Some newer WebViews
       // report zero CSS safe-area insets when the viewport covers the window.
       if (window.androidBridge) {

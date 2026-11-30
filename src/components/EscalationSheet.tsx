@@ -52,7 +52,7 @@ export function EscalationSheet({ visitId, onClose }: { visitId: string; onClose
 
         <section className="summary-card">
           <header>
-            <span className="eyebrow">What leaves the phone</span>
+            <span className="eyebrow">What leaves the device</span>
             <span className="chip chip--neutral chip--xs">De-identified</span>
           </header>
           <p className="summary-text">{summary}</p>
@@ -132,7 +132,7 @@ export function EscalationSheet({ visitId, onClose }: { visitId: string; onClose
               {answer.simulated && <span className="chip chip--neutral chip--xs">Simulated reply</span>}
               {answer.source && answer.source !== 'desk' && (
                 <span className="chip chip--neutral chip--xs">
-                  {answer.source === 'on-device' ? 'AI draft · on this phone' : 'AI draft · cloud'}
+                  {answer.source === 'on-device' ? 'AI draft · on this device' : 'AI draft · cloud'}
                 </span>
               )}
             </header>
@@ -181,7 +181,7 @@ export function EscalationSheet({ visitId, onClose }: { visitId: string; onClose
         )}
         <p className="foot-note">
           The local pack ran first and stays readable. When configured, Gemini drafts decision
-          support through Firebase AI Logic — on the phone when Chrome can, in the cloud otherwise.
+          support through Firebase AI Logic — on the device when Chrome can, in the cloud otherwise.
           The clinic still receives the case and a clinician decides.
         </p>
       </footer>

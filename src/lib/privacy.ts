@@ -5,7 +5,7 @@ import type { Answers, VisitReason } from '../types'
  * The answers the district may see: the protocol's structured fields only.
  *
  * A free-text field is written by a person, and a person can type a name, a
- * village or a landmark into it. Nothing on the phone can prove the text is
+ * village or a landmark into it. Nothing on the device can prove the text is
  * name-free, so free-text fields stay in the encrypted local record and never
  * cross the boundary. The allowlist comes from the pack, so a text field added
  * to a future form is dropped without anyone having to remember this rule.

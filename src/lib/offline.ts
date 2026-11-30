@@ -23,7 +23,7 @@ export function registerOfflineShell(): void {
     navigator.serviceWorker
       .register('/sw.js')
       .then((registration) => {
-        // A phone that was offline at launch updates its shell at the first
+        // A device that was offline at launch updates its shell at the first
         // sign of signal, without needing a reload.
         window.addEventListener('online', () => {
           void registration.update().catch(() => {})

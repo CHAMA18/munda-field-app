@@ -76,6 +76,7 @@ const SCHEMA = [
      completed_at TEXT,
      summary TEXT,
      payload TEXT,
+     walk_in INTEGER NOT NULL DEFAULT 0,
      received_at TEXT NOT NULL
    )`,
   `CREATE TABLE IF NOT EXISTS referrals (
@@ -136,12 +137,26 @@ const SCHEMA = [
 
 const schemaReady = new WeakMap<object, Promise<void>>()
 
+/**
+ * Columns added after a table first shipped. A visit's unassigned flag is the
+ * first, so a database created before it needs the column added; SQLite refuses
+ * a duplicate column, which is exactly the signal that it is already there.
+ */
+const MIGRATIONS = ['ALTER TABLE visits ADD COLUMN walk_in INTEGER NOT NULL DEFAULT 0']
+
 async function ensureSchema(db: D1Database): Promise<void> {
   const existing = schemaReady.get(db as object)
   if (existing) return existing
   const pending = (async () => {
     for (const statement of SCHEMA) {
       await db.prepare(statement).run()
+    }
+    for (const statement of MIGRATIONS) {
+      try {
+        await db.prepare(statement).run()
+      } catch {
+        // Already migrated.
+      }
     }
   })()
   schemaReady.set(db as object, pending)
@@ -259,8 +274,8 @@ export async function persistSync(
     await db
       .prepare(
         `INSERT OR IGNORE INTO visits
-         (id, clinic_id, worker_id, household_id, household_label, village, reason, completed_at, summary, payload, received_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (id, clinic_id, worker_id, household_id, household_label, village, reason, completed_at, summary, payload, walk_in, received_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(
         visit.id,
@@ -273,6 +288,7 @@ export async function persistSync(
         visit.completedAt,
         visit.summary,
         JSON.stringify(visit.answers),
+        visit.walkIn ? 1 : 0,
         receivedAt,
       )
       .run()
@@ -339,9 +355,9 @@ const text = (value: unknown, fallback = ''): string =>
 
 /**
  * The clinic resolves the household from the district's own list, using the id
- * the phone sent. This build has no household register of its own yet, so the
+ * the device sent. This build has no household register of its own yet, so the
  * id is shown as-is: the district never learns a name or landmark from the
- * phone, and the desk never invents one.
+ * device, and the desk never invents one.
  */
 function householdDisplay(householdId: string) {
   return {
@@ -856,7 +872,7 @@ export interface SyncReceiptRow {
   workerId: string
   batchId: string
   receivedAt: string
-  /** JSON: the acknowledgement the phone should keep for this item. */
+  /** JSON: the acknowledgement the device should keep for this item. */
   receipt: string
 }
 
@@ -865,7 +881,7 @@ const receiptKey = (clinicId: string, kind: SyncItemKind, itemId: string) =>
 
 /**
  * The receipt already stored for these device-minted ids, if any. A hit means
- * the item reached the district before — even if the phone never heard back.
+ * the item reached the district before — even if the device never heard back.
  */
 const syncTables = { visit: 'visits', referral: 'referrals', escalation: 'escalations' } as const
 

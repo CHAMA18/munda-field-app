@@ -23,12 +23,12 @@ const initials = (name: string) =>
     .join('')
 
 /** The shortcut this desk uses, for the toggle's tooltip and aria hint. */
-const IS_MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.userAgent)
+const IS_MAC = typeof navigator !== 'undefined' && /Mac|iDevice|iPad/.test(navigator.userAgent)
 const SHORTCUT = IS_MAC ? '⌘B' : 'Ctrl+B'
 const SHORTCUT_HINT = `${SHORTCUT} or [`
 
 /**
- * The worker block is the account menu: who this phone works for, which clinic,
+ * The worker block is the account menu: who this device works for, which clinic,
  * and the three ways out. Lock keeps the session and drops the key; sign out
  * ends the district session; wipe deletes the records. The last two ask first.
  */
@@ -90,16 +90,16 @@ function WorkerMenu() {
 
       {open && (
         <>
-          <button className="side-menu-scrim" aria-label="Close the phone menu" onClick={close} />
-          <div className="side-menu" role="dialog" aria-label="Account, clinic and this phone">
+          <button className="side-menu-scrim" aria-label="Close the device menu" onClick={close} />
+          <div className="side-menu" role="dialog" aria-label="Account, clinic and this device">
             {confirm ? (
               <div className="side-menu-confirm">
-                <strong>{confirm === 'wipe' ? 'Wipe this phone?' : 'Sign out of this phone?'}</strong>
+                <strong>{confirm === 'wipe' ? 'Wipe this device?' : 'Sign out of this device?'}</strong>
                 <p>
                   {confirm === 'wipe'
-                    ? 'The encrypted records and their salt are deleted. Nothing on this phone can be recovered afterwards.'
+                    ? 'The encrypted records and their salt are deleted. Nothing on this device can be recovered afterwards.'
                     : waiting > 0
-                      ? `${waiting} item${waiting === 1 ? ' is' : 's are'} still waiting for signal. They stay on this phone, encrypted, and only this passcode opens them again.`
+                      ? `${waiting} item${waiting === 1 ? ' is' : 's are'} still waiting for signal. They stay on this device, encrypted, and only this passcode opens them again.`
                       : 'The district session ends and the key is dropped. The records stay here, encrypted, until the next sign-in.'}
                 </p>
                 {confirm === 'wipe' && (waiting > 0 || rejected > 0 || drafts > 0) && (
@@ -120,7 +120,7 @@ function WorkerMenu() {
                       }
                     }}
                   >
-                    {confirm === 'wipe' ? 'Wipe this phone' : 'Sign out'}
+                    {confirm === 'wipe' ? 'Wipe this device' : 'Sign out'}
                   </button>
                 </div>
               </div>
@@ -172,7 +172,7 @@ function WorkerMenu() {
                     className="side-menu-action side-menu-action--danger"
                     onClick={() => setConfirm('wipe')}
                   >
-                    <Icon name="offline" size={15} /> Wipe this phone
+                    <Icon name="offline" size={15} /> Wipe this device
                   </button>
                   <button
                     className="side-menu-action side-menu-action--danger"
@@ -286,7 +286,7 @@ export function Sidebar({
         </span>
         <span className="side-round-line">
           {counts.total === 0
-            ? 'No round on this phone'
+            ? 'No round on this device'
             : remaining === 0
               ? 'Every home recorded'
               : `${remaining} home${remaining === 1 ? '' : 's'} still to visit`}

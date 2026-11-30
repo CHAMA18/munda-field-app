@@ -8,8 +8,15 @@ const themes: { value: Theme; label: string; icon: IconName }[] = [
   { value: 'auto', label: 'Auto', icon: 'auto' },
 ]
 
-export function Appearance() {
-  const [theme, setTheme] = useState<Theme>(() => readThemePreference() ?? 'light')
+/**
+ * Light, dark or follow the system. Controlled when a parent owns the theme
+ * (the workspace does, so its drawer toggle and this switch cannot disagree),
+ * uncontrolled on the sign-in gate where it is the only control.
+ */
+export function Appearance({ theme: controlled, onTheme }: { theme?: Theme; onTheme?: (theme: Theme) => void } = {}) {
+  const [own, setOwn] = useState<Theme>(() => readThemePreference() ?? 'light')
+  const theme = controlled ?? own
+  const setTheme = onTheme ?? setOwn
   useDocumentTheme(theme)
   useSharedThemePreference(setTheme)
   return <div className="admin-appearance" role="group" aria-label="Appearance">

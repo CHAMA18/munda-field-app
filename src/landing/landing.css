@@ -2195,16 +2195,6 @@ button {
   color: var(--clay);
 }
 
-.footer-bottom {
-  display: flex;
-  justify-content: space-between;
-  gap: 24px;
-  padding-top: 24px;
-  font-size: 10.5px;
-  line-height: 1.6;
-  color: var(--ink-3);
-}
-
 /* ---------------------------- reveal -------------------------------- */
 
 [data-reveal] {
@@ -2640,10 +2630,6 @@ button {
     gap: 28px;
   }
 
-  .footer-bottom {
-    flex-direction: column;
-    gap: 8px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

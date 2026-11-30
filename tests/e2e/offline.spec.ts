@@ -96,7 +96,7 @@ test('cold start with no network keeps the session, the fonts and the queue', as
 
   // A cold start that reaches the passcode gate means the Firebase session came
   // back from the browser, not from a server. Nothing signed in again.
-  await expect(page.getByRole('heading', { name: 'Unlock this phone.' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Unlock this device.' })).toBeVisible()
   await expect(page.getByText(`Signed in as ${WORKER_EMAIL}`)).toBeVisible()
   expect(identityRequests.filter((url) => url.includes(':signInWithPassword'))).toEqual([])
 
@@ -127,7 +127,7 @@ test('cold start with no network keeps the session, the fonts and the queue', as
   await expect(page.getByRole('button', { name: 'Refer today' })).toBeVisible()
   await page.getByRole('button', { name: 'Refer today' }).click()
   await page.getByRole('button', { name: /Queue/ }).click()
-  await expect(page.getByText('Queued on this phone')).toBeVisible()
+  await expect(page.getByText('Queued on this device')).toBeVisible()
   await page.getByRole('button', { name: 'Close referral' }).click()
 
   await page.getByRole('button', { name: 'Complete visit' }).click()

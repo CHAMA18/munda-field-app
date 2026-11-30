@@ -400,7 +400,7 @@ describe('session creation', () => {
 
     stub((url, init) => {
       expect(url).toEndWith('/agent-video/connections')
-      expect(init?.body).toBe(JSON.stringify({ channelType: 'webrtc' }))
+      expect(JSON.parse(String(init?.body))).toMatchObject({ channelType: 'webrtc' })
       return json({ token: 'video-token', connection: { id: 'conn-1' } })
     })
     for (const [prefix, who, wrongRole] of [['/api/assistant', 'worker', 'admin'], ['/api/admin/assistant', 'admin', 'worker']]) {
@@ -437,7 +437,7 @@ describe('session creation', () => {
         return districtWorker.fetch(new Request(url, init), districtEnv)
       }
       expect(url).toBe('https://napster-api.napster.com/public/agents/agent-video/connections')
-      expect(init?.body).toBe(JSON.stringify({ channelType: 'webrtc' }))
+      expect(JSON.parse(String(init?.body))).toMatchObject({ channelType: 'webrtc' })
       sessions++
       return json({ token: 'video-token', connection: { id: 'conn-1' } })
     })
@@ -548,10 +548,19 @@ describe('session creation', () => {
     expect((await post('/api/assistant/connection', 'worker')).status).toBe(200)
     expect((await post('/api/assistant/video', 'worker')).status).toBe(200)
 
-    expect(bodies).toEqual([
+    expect(bodies).toMatchObject([
       { channelType: 'websocket', modality: 'text' },
       { channelType: 'webrtc' },
     ])
+    // Both channels carry the same product brief, the same memory key and an
+    // opening tuned to the role — that is what makes the agent useful at once.
+    for (const body of bodies as Record<string, unknown>[]) {
+      expect(body.externalClientId).toMatch(/^[A-Za-z0-9_-]{1,32}$/)
+      expect(body.externalClientProfile).toMatchObject({ product: 'Munda', role: 'Field worker' })
+      expect(body.tags).toMatchObject({ app: 'munda', role: 'worker' })
+      expect(String(body.initialSpeech)).toContain('Munda help')
+      expect(JSON.stringify(body)).not.toContain('worker@example.test')
+    }
     expect(headers).toEqual([
       { 'X-Api-Key': 'test-key', 'content-type': 'application/json' },
       { 'X-Api-Key': 'test-key', 'content-type': 'application/json' },

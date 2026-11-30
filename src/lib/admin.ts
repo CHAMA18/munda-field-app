@@ -1,4 +1,5 @@
 import { requestDistrictJson } from './districtRequest'
+import type { Household, ScheduledVisit } from '../types'
 
 export interface AdminPerson {
   email: string
@@ -46,6 +47,51 @@ export interface AdminAuditEvent {
   actor: { email: string; name: string }
   before: AuditState | null
   after: AuditState
+}
+
+export interface RoundDownloadState {
+  at: string
+  roundUpdatedAt: string | null
+}
+
+export interface RoundRevisionSummary {
+  revision: number
+  at: string
+  by: string
+  action: 'save' | 'restore'
+  households: number
+  visits: number
+}
+
+export interface DistrictWorkerRound {
+  workerId: string
+  name: string
+  email: string
+  clinicId: string
+  clinicName: string
+  active: boolean
+  households: number
+  visits: number
+  roundUpdatedAt: string | null
+  updatedBy: string | null
+  lastDownloadAt: string | null
+  downloadedRoundAt: string | null
+}
+
+export interface DistrictRound {
+  clinicId: string
+  workerId: string
+  workerName: string
+  households: Household[]
+  schedule: ScheduledVisit[]
+  updatedAt: string | null
+  updatedBy: string | null
+  lastDownload: RoundDownloadState | null
+}
+
+export interface RoundPush extends RoundRevisionSummary {
+  clinicId: string
+  workerId: string
 }
 
 export interface AssistantSessionRow {
@@ -114,4 +160,50 @@ export function fetchAssistantSessionUsage(token: string, signal?: AbortSignal):
 
 export function fetchAdminAudit(token: string, before: number | undefined, signal: AbortSignal): Promise<{ events: AdminAuditEvent[] }> {
   return requestDistrictJson(`/api/admin/audit${before === undefined ? '' : `?before=${before}`}`, token, { signal })
+}
+
+/** Every round push across the administrator's clinics. */
+export function fetchAdminRounds(token: string, signal: AbortSignal): Promise<{ pushes: RoundPush[] }> {
+  return requestDistrictJson('/api/admin/rounds', token, { signal })
+}
+
+export function fetchDistrictRounds(token: string, signal: AbortSignal): Promise<{ workers: DistrictWorkerRound[] }> {
+  return requestDistrictJson('/api/district/rounds', token, { signal })
+}
+
+export function fetchDistrictRound(token: string, workerId: string, signal?: AbortSignal): Promise<DistrictRound> {
+  return requestDistrictJson(`/api/district/round?workerId=${encodeURIComponent(workerId)}`, token, { signal })
+}
+
+export function fetchDistrictRoundHistory(
+  token: string,
+  workerId: string,
+  signal?: AbortSignal,
+): Promise<{ revisions: RoundRevisionSummary[] }> {
+  return requestDistrictJson(`/api/district/round/history?workerId=${encodeURIComponent(workerId)}`, token, { signal })
+}
+
+export function saveDistrictRound(
+  token: string,
+  workerId: string,
+  round: { households: Household[]; schedule: ScheduledVisit[]; expectedUpdatedAt: string | null },
+): Promise<{ updatedAt: string }> {
+  return requestDistrictJson('/api/district/round', token, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ workerId, ...round }),
+  })
+}
+
+export function restoreDistrictRound(
+  token: string,
+  workerId: string,
+  revision: number,
+  expectedUpdatedAt: string | null,
+): Promise<{ updatedAt: string }> {
+  return requestDistrictJson('/api/district/round/restore', token, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ workerId, revision, expectedUpdatedAt }),
+  })
 }

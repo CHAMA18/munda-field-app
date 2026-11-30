@@ -17,6 +17,11 @@ import {
 } from '../lib/clinic'
 import { clock, relative } from '../lib/time'
 import { RoundEditor } from './RoundEditor'
+import { ClinicNavDrawer, type ClinicTab } from './ClinicNavDrawer'
+import { AuthShell } from '../components/AuthShell'
+import { DeskLock } from '../components/DeskLock'
+import { useIdleLock } from '../lib/deskLock'
+import { GoogleMark } from '../components/GoogleMark'
 import { AssistantBubble } from '../components/AssistantBubble'
 import { Icon } from '../components/Icon'
 import { SignInRoleSwitcher } from '../components/SignInRoleSwitcher'
@@ -37,8 +42,9 @@ import {
   type SignedInUser,
 } from '../lib/firebase'
 import { useDistrictRole } from '../lib/access'
+import { readThemePreference, useDocumentTheme, useSharedThemePreference, type Theme } from '../lib/theme'
 
-type Tab = 'referrals' | 'escalations' | 'handover' | 'setup'
+type Tab = ClinicTab
 type ClinicLanguage = ReturnType<typeof useReviewedDeskLocale>
 
 /**
@@ -48,10 +54,18 @@ type ClinicLanguage = ReturnType<typeof useReviewedDeskLocale>
  */
 export function ClinicInbox() {
   const [user, setUser] = useState<SignedInUser | null | undefined>(undefined)
+  // Same preference and storage key as the field app: a theme chosen on one
+  // portal carries to the other on this device.
+  const [theme, setTheme] = useState<Theme>(() => readThemePreference() ?? 'light')
+  useDocumentTheme(theme)
+  useSharedThemePreference(setTheme)
   const deskLocale = useReviewedDeskLocale('clinic')
   const { language } = deskLocale
   const access = useDistrictRole('clinic', user)
   const [refused, setRefused] = useState<{ uid: string; message: string } | null>(null)
+  // Set while the desk is locked. The session is ended, so this is the only
+  // thing standing between the lock screen and the queue.
+  const [lockedEmail, setLockedEmail] = useState<string | null>(null)
 
   useEffect(() => {
     let live = true
@@ -80,11 +94,37 @@ export function ClinicInbox() {
 
   const denyAccess = useCallback((uid: string, message: string) => setRefused({ uid, message }), [])
 
+  /** Ends the session and hands the desk to the lock screen. */
+  const lock = useCallback(() => {
+    const email = user?.email
+    if (!email) return
+    setLockedEmail(email)
+    setUser(null)
+    setRefused(null)
+    void signOutFirebase().catch(() => {})
+  }, [user?.email])
+  useIdleLock(Boolean(user?.emailVerified && !lockedEmail), lock)
+  // Signing in again from the lock screen resolves the lock.
+  useEffect(() => {
+    if (user && lockedEmail) setLockedEmail(null)
+  }, [user, lockedEmail])
+
   if (user === undefined) {
     return (
-      <div className="clinic-gate">
-        <p className="clinic-lede" lang={language}>{t(language, 'clinic.checking')}</p>
-      </div>
+      <AuthShell role="clinic">
+        <p className="auth-lede" lang={language}>{t(language, 'clinic.checking')}</p>
+      </AuthShell>
+    )
+  }
+
+  if (lockedEmail) {
+    return (
+      <DeskLock
+        role="clinic"
+        email={lockedEmail}
+        tools={<LanguagePicker language={language} reviewed={deskLocale.reviewed} onChange={deskLocale.onLanguageChange} showLabel />}
+        onUseDifferent={() => setLockedEmail(null)}
+      />
     )
   }
 
@@ -99,16 +139,29 @@ export function ClinicInbox() {
   const denied = refused?.uid === user.uid ? refused.message : null
   if (access.status !== 'allowed' || denied) {
     return (
-      <div className="clinic-gate">
-        <p className="clinic-lede" role="status">
+      <AuthShell role="clinic">
+        <p className="auth-kicker">Clinic access</p>
+        <h1 className="auth-title">Waiting for the roster.</h1>
+        <p className="auth-lede" role="status">
           {denied ?? (access.status === 'checking' ? 'Checking clinic access…' : access.status === 'allowed' ? '' : access.message)}
         </p>
         <button className="auth-switch" lang={language} onClick={signOut}>{t(language, 'common.otherAccount')}</button>
-      </div>
+      </AuthShell>
     )
   }
 
-  return <ClinicBoard key={user.uid} user={user} onSignOut={signOut} onDenied={denyAccess} {...deskLocale} />
+  return (
+    <ClinicBoard
+      key={user.uid}
+      user={user}
+      onSignOut={signOut}
+      onLock={lock}
+      onDenied={denyAccess}
+      theme={theme}
+      onTheme={setTheme}
+      {...deskLocale}
+    />
+  )
 }
 
 function ClinicSignIn({ language, reviewed, onLanguageChange }: ClinicLanguage) {
@@ -156,27 +209,19 @@ function ClinicSignIn({ language, reviewed, onLanguageChange }: ClinicLanguage) 
   }
 
   return (
-    <div className="clinic-gate">
-      <form className="clinic-gate-card" onSubmit={submit}>
-        <div className="clinic-brand">
-          <span className="clinic-mark">
-            <Icon name="home" size={17} />
-          </span>
-          <span>
-            <strong>Munda</strong>
-            <em lang={language}>{language === DEFAULT_LOCALE ? 'clinic desk' : t(language, 'clinic.desk')}</em>
-          </span>
-        </div>
-
-        <p className="eyebrow">Clinic sign-in</p>
-        <h1 className="clinic-gate-title" lang={language}>{t(language, 'clinic.signIn')}</h1>
-        <p className="clinic-lede">
+    <AuthShell
+      role="clinic"
+      tools={<LanguagePicker language={language} reviewed={reviewed} onChange={onLanguageChange} showLabel />}
+    >
+      <form onSubmit={submit}>
+        <p className="auth-kicker">Clinic sign-in</p>
+        <h1 className="auth-title" lang={language}>{t(language, 'clinic.signIn')}</h1>
+        <p className="auth-lede">
           The queue holds named households, so it needs a clinic account — not the field
-          worker's phone login.
+          worker's device login.
         </p>
-        <LanguagePicker language={language} reviewed={reviewed} onChange={onLanguageChange} showLabel />
         {language !== DEFAULT_LOCALE && (
-          <p className="clinic-lede" lang={language}>{t(language, 'language.draft')}</p>
+          <p className="auth-lede" lang={language}>{t(language, 'language.draft')}</p>
         )}
 
         <SignInRoleSwitcher role="clinic" />
@@ -253,7 +298,7 @@ function ClinicSignIn({ language, reviewed, onLanguageChange }: ClinicLanguage) 
         )}
 
         <button
-          className="btn btn--clay btn--full auth-submit"
+          className="auth-submit auth-submit--solid"
           type="submit"
           lang={language}
           disabled={busy}
@@ -268,14 +313,19 @@ function ClinicSignIn({ language, reviewed, onLanguageChange }: ClinicLanguage) 
 
         <button
           type="button"
-          className="btn btn--outline btn--full auth-google"
+          className="auth-submit auth-submit--ghost"
           onClick={() => void google()}
           disabled={busy}
         >
-          Continue with Google
+          <GoogleMark /> Continue with Google
         </button>
+
+        <p className="auth-fine">
+          The account is checked by Firebase Auth against the clinic roster. The queue keeps
+          named households, so the desk never opens on a field passcode.
+        </p>
       </form>
-    </div>
+    </AuthShell>
   )
 }
 
@@ -315,50 +365,52 @@ function ClinicVerify({
   }
 
   return (
-    <div className="clinic-gate">
-      <div className="clinic-gate-card">
-        <p className="eyebrow">Clinic sign-in</p>
-        <h1 className="clinic-gate-title">Confirm {user.email}.</h1>
-        <p className="clinic-lede">
-          The desk holds named households, so it waits for the confirmation email before it opens.
-          Open the link, then check again.
-        </p>
+    <AuthShell role="clinic">
+      <p className="auth-kicker">One step left</p>
+      <h1 className="auth-title">Confirm {user.email}.</h1>
+      <p className="auth-lede">
+        The desk holds named households, so it waits for the confirmation email before it opens.
+        Open the link, then check again.
+      </p>
         {note && (
           <p className="auth-note" role="status">
             <Icon name="shield" size={14} />
             <span>{note}</span>
           </p>
         )}
-        <button className="btn btn--clay btn--full" onClick={() => void check()} disabled={busy}>
+        <button className="auth-submit auth-submit--solid" onClick={() => void check()} disabled={busy}>
           <Icon name="check" size={16} /> I have confirmed — continue
         </button>
-        <button className="btn btn--outline btn--full" onClick={() => void resend()} disabled={busy}>
+        <button className="auth-submit auth-submit--ghost" onClick={() => void resend()} disabled={busy}>
           Send the link again
         </button>
         <button className="auth-switch" onClick={onSignOut}>
           Use a different account
         </button>
-      </div>
-    </div>
+    </AuthShell>
   )
 }
 
 /**
  * The clinic desk: the other end of the handoff.
  *
- * A referral that leaves a phone at the signal point lands here, where a nurse
+ * A referral that leaves a device at the signal point lands here, where a nurse
  * claims it, acknowledges it with a note the field worker can act on, and marks
  * the household as arrived. Second opinions land here too, so the clinician —
  * not only the simulated desk — can answer.
  */
-function ClinicBoard({ user, onSignOut, onDenied, language, reviewed, onLanguageChange }: ClinicLanguage & {
+function ClinicBoard({ user, onSignOut, onLock, onDenied, theme, onTheme, language, reviewed, onLanguageChange }: ClinicLanguage & {
   user: SignedInUser
   onSignOut: () => void
+  onLock: () => void
   onDenied: (uid: string, message: string) => void
+  theme: Theme
+  onTheme: (theme: Theme) => void
 }) {
   const [queue, setQueue] = useState<ClinicQueue | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [tab, setTab] = useState<Tab>('referrals')
+  const [navOpen, setNavOpen] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
   const [editor, setEditor] = useState<string | null>(null)
   const [draft, setDraft] = useState<Record<string, string>>({})
@@ -428,7 +480,32 @@ function ClinicBoard({ user, onSignOut, onDenied, language, reviewed, onLanguage
 
   return (
     <div className="clinic">
+      <ClinicNavDrawer
+        open={navOpen}
+        tab={tab}
+        onTab={setTab}
+        onClose={() => setNavOpen(false)}
+        referrals={referrals.length}
+        escalations={escalations.length}
+        language={language}
+        theme={theme}
+        onTheme={onTheme}
+        onLock={onLock}
+        onSignOut={onSignOut}
+      />
       <header className="clinic-top">
+        {/* Narrow screens only: the same sections the row below holds, one thumb-reach
+            from the top of a wrapped header. */}
+        <button
+          type="button"
+          className="clinic-menu"
+          onClick={() => setNavOpen(true)}
+          aria-haspopup="dialog"
+          lang={language}
+          aria-label={t(language, 'nav.openSections')}
+        >
+          <Icon name="menu" size={18} />
+        </button>
         <div className="clinic-brand">
           <span className="clinic-mark">
             <Icon name="home" size={17} />
@@ -545,7 +622,7 @@ function ClinicBoard({ user, onSignOut, onDenied, language, reviewed, onLanguage
             <strong>{tab === 'referrals' ? 'No referrals waiting' : 'No second opinions waiting'}</strong>
             <span>
               {tab === 'referrals'
-                ? 'Anything queued on a phone appears here at its next sync.'
+                ? 'Anything queued on a device appears here at its next sync.'
                 : 'Hard cases appear here when a worker asks for a second opinion.'}
             </span>
           </div>
@@ -584,7 +661,7 @@ function ClinicBoard({ user, onSignOut, onDenied, language, reviewed, onLanguage
             ))}
 
         <p className="clinic-foot">
-          Referrals stay on the phone until signal, then arrive here in one batch. Nothing is
+          Referrals stay on the device until signal, then arrive here in one batch. Nothing is
           auto-closed: a case only moves when someone at this desk touches it.
         </p>
       </main>
@@ -803,7 +880,7 @@ function EscalationCard({
           <Icon name="cloud" size={13} />
           <span>
             <strong>Provisional reply already sent:</strong> {item.simulated.impression} It is
-            marked “Simulated reply” on her phone until a clinician answers here.
+            marked “Simulated reply” on her device until a clinician answers here.
           </span>
         </p>
       )}
@@ -907,7 +984,7 @@ function Stage({ strip }: { strip: { label: string; at?: string | null }[] }) {
 
 function stageStrip(item: ClinicReferralItem) {
   return [
-    { label: 'Queued on the phone', at: item.createdAt },
+    { label: 'Queued on the device', at: item.createdAt },
     { label: 'Received at the clinic', at: item.receivedAt },
     { label: item.nurse ? `Claimed by ${item.nurse}` : 'Not claimed yet', at: item.claimedAt },
     { label: 'Acknowledged', at: item.acknowledgedAt },
@@ -917,7 +994,7 @@ function stageStrip(item: ClinicReferralItem) {
 
 function escalationStrip(item: ClinicEscalationItem) {
   return [
-    { label: 'Asked from the phone', at: item.createdAt },
+    { label: 'Asked from the device', at: item.createdAt },
     { label: 'Received at the clinic', at: item.receivedAt },
     { label: item.nurse ? `Taken by ${item.nurse}` : 'Not taken yet', at: item.claimedAt },
     { label: 'Clinician answered', at: item.answeredAt },
@@ -928,7 +1005,7 @@ function escalationStrip(item: ClinicEscalationItem) {
  * Team and round setup.
  *
  * The roster starts as district configuration, but a clinic has to be able to
- * stop a lost phone and assign tomorrow's households without a deploy. Both
+ * stop a lost device and assign tomorrow's households without a deploy. Both
  * writes are staff-only on the Worker; this panel only calls those routes.
  */
 function ClinicSetup({ onSignOut, uid }: { onSignOut: () => void; uid: string }) {
@@ -1016,7 +1093,7 @@ function ClinicSetup({ onSignOut, uid }: { onSignOut: () => void; uid: string })
           </span>
         </header>
         <p className="clinic-lede">
-          Switching an account off stops that phone at its next request, including a session that
+          Switching an account off stops that device at its next request, including a session that
           signed in before the change. The district roster still seeds who exists; this only decides
           who is allowed today.
         </p>

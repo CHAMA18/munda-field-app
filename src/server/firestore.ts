@@ -4,7 +4,7 @@ import type { DistrictEnv, SyncReceiptRow } from './store'
 /**
  * Firestore as a second home for the district's records.
  *
- * The phone's batch is unchanged: `SyncRequest` keeps its de-identified payload
+ * The device's batch is unchanged: `SyncRequest` keeps its de-identified payload
  * and its device-minted ids, and each item becomes one Firestore document whose
  * document id *is* that item id. A resend is therefore safe — the document
  * already exists and Firestore answers 409, which this module treats as stored.
@@ -210,7 +210,7 @@ function fieldString(
 /**
  * Read the receipts already stored with the item documents.
  *
- * Each item document carries a `receipt` field (the acknowledgement the phone
+ * Each item document carries a `receipt` field (the acknowledgement the device
  * should keep: the clinic ack or the second-opinion answer). Looking it up here
  * means a resend is recognised even when this Worker is a different instance, or
  * has restarted, and no D1 receipt book exists — the document itself is the

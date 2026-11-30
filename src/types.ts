@@ -152,6 +152,13 @@ export interface VisitRecord {
   startedAt: string;
   updatedAt: string;
   completedAt?: string;
+  /**
+   * Added on the device for a household that was not on the assigned round — a
+   * walk-in or a home found during the day. It syncs like any other visit, and
+   * the district is told it was unassigned; the device marks it everywhere it
+   * is listed.
+   */
+  walkIn?: boolean;
   guidance: GuidanceItem[];
   /** The pack version that produced this visit's guidance. */
   protocolVersion?: string;

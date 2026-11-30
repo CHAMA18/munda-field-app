@@ -66,8 +66,8 @@ export function SyncScreen({ onOpenVisit }: { onOpenVisit: (id: string) => void 
           <Icon name={signal === 'online' ? 'signal' : 'offline'} size={16} />
           <span>
             {signal === 'online'
-              ? 'This phone has a connection. Queued records can go now.'
-              : 'No connection. Everything stays saved on this phone until one returns.'}
+              ? 'This device has a connection. Queued records can go now.'
+              : 'No connection. Everything stays saved on this device until one returns.'}
           </span>
         </div>
       </section>
@@ -93,9 +93,9 @@ export function SyncScreen({ onOpenVisit }: { onOpenVisit: (id: string) => void 
         </p>
         {skewMinutes !== null && Math.abs(skewMinutes) >= 5 && (
           <p className="sync-skew" role="status">
-            This phone's clock is {Math.abs(skewMinutes)} minute
+            This device's clock is {Math.abs(skewMinutes)} minute
             {Math.abs(skewMinutes) === 1 ? '' : 's'} {skewMinutes < 0 ? 'ahead of' : 'behind'} the
-            district. Timestamps are sent from the phone, so have it corrected before the next
+            district. Timestamps are sent from the device, so have it corrected before the next
             round.
           </p>
         )}
@@ -130,7 +130,7 @@ export function SyncScreen({ onOpenVisit }: { onOpenVisit: (id: string) => void 
       {previousDrafts.length > 0 && (
         <section className="card">
           <h2>Unfinished visits from previous rounds</h2>
-          <p>These drafts stayed on this phone when the round changed.</p>
+          <p>These drafts stayed on this device when the round changed.</p>
           <ul>
             {previousDrafts.map((visit) => <li key={visit.id}>
               <button type="button" className="btn btn--outline" onClick={() => onOpenVisit(visit.id)}>
@@ -170,7 +170,7 @@ export function SyncScreen({ onOpenVisit }: { onOpenVisit: (id: string) => void 
             Download and use {pendingPack.version}
           </button>
           <p className="hint">
-            The pack is stored on the phone, so it keeps working after you leave signal.
+            The pack is stored on the device, so it keeps working after you leave signal.
           </p>
         </section>
       )}
@@ -276,9 +276,13 @@ export function SyncScreen({ onOpenVisit }: { onOpenVisit: (id: string) => void 
               <ul className="outbox-visits">
                 {waitingVisits.map((visit) => (
                   <li key={visit.id}>
-                    <span>{householdLabel(visit.householdId)}</span>
+                    <span>
+                      {householdLabel(visit.householdId)}
+                      {visit.walkIn && <span className="chip chip--info chip--xs">Walk-in</span>}
+                    </span>
                     <em>
                       {REASON_LABEL[visit.reason]} · {clock(visit.completedAt)}
+                      {visit.walkIn ? ' · not on the round' : ''}
                       {visit.retry && visit.retry.attempts > 1
                         ? ` · attempt ${visit.retry.attempts}`
                         : ''}
@@ -323,7 +327,7 @@ export function SyncScreen({ onOpenVisit }: { onOpenVisit: (id: string) => void 
                 ))}
               </ul>
               <p className="outbox-foot">
-                These stay on the phone and are not retried on their own. Check the record before
+                These stay on the device and are not retried on their own. Check the record before
                 asking the district again.
               </p>
             </div>

@@ -7,7 +7,7 @@
  * read at build time from `google-services.json`, the native config for the same
  * project, so the two platforms cannot disagree about which project they use.
  *
- * The SDK is imported lazily: the field app has to start on a phone with no
+ * The SDK is imported lazily: the field app has to start on a device with no
  * signal, so the analytics payload must never hold up first paint. Analytics is
  * best-effort — a blocked script, an unsupported browser or an offline device
  * leaves the app untouched.
@@ -73,7 +73,7 @@ export async function firebaseApp() {
 
 /**
  * The worker's Firebase session. Auth keeps it in the browser's own storage, so
- * on a phone that has signed in once `currentUser` is restored with no network —
+ * on a device that has signed in once `currentUser` is restored with no network —
  * that is what keeps the field app usable offline.
  */
 export async function watchAuthUser(
@@ -97,7 +97,7 @@ function authMessage(error: unknown): string {
     case 'auth/operation-not-allowed':
       return 'Email/password sign-in is not enabled for this Firebase project yet.'
     case 'auth/network-request-failed':
-      return 'No signal. This phone needs the district once before it can open offline.'
+      return 'No signal. This device needs the district once before it can open offline.'
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
     case 'auth/user-not-found':
@@ -189,20 +189,20 @@ async function signInWithGoogleNative(): Promise<SignInOutcome> {
 }
 
 /**
- * The native picker fails in ways the Firebase codes do not describe: a phone
+ * The native picker fails in ways the Firebase codes do not describe: a device
  * with no Google account, a build Google does not recognise, or a flat signal.
  * Each one has a different next step for the worker, so say which it is.
  */
 function nativeAuthMessage(error: unknown): string {
   const message = String((error as { message?: string })?.message ?? '')
   if (/no credentials available/i.test(message)) {
-    return 'No Google account is on this phone yet. Add the district account in the phone settings, then try again — or use your email and password.'
+    return 'No Google account is on this device yet. Add the district account in the device settings, then try again — or use your email and password.'
   }
   if (/DEVELOPER_ERROR|ApiException: 10/i.test(message)) {
     return 'Google does not recognise this build yet (package name and signing key), or Google sign-in is not enabled for the project. Use your district email and password for now.'
   }
   if (/network|timeout|unable to resolve host/i.test(message)) {
-    return 'No signal. This phone needs the district once before it can open offline.'
+    return 'No signal. This device needs the district once before it can open offline.'
   }
   return authMessage(error)
 }
@@ -298,7 +298,7 @@ export async function resendVerificationEmail(returnPath: AuthReturnPath = '/app
 
 /**
  * Re-read the account from Firebase. Opening the verification link happens in
- * another tab, so the phone has to ask again rather than trust its cached user.
+ * another tab, so the device has to ask again rather than trust its cached user.
  */
 export async function refreshAuthUser(): Promise<SignedInUser | null> {
   const { getAuth } = await loadAuth()
@@ -336,7 +336,7 @@ export async function requestPasswordReset(email: string, returnPath: AuthReturn
       case 'auth/network-request-failed':
         return {
           ok: false,
-          message: 'No signal. Ask for the reset link where this phone has a connection.',
+          message: 'No signal. Ask for the reset link where this device has a connection.',
         }
       case 'auth/too-many-requests':
         return { ok: false, message: 'Too many reset requests. Wait a few minutes, then try again.' }

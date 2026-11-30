@@ -11,7 +11,7 @@ const MOMENTS = [
   {
     time: '06:40',
     title: 'At the clinic, before the walk',
-    text: 'Morning sync pulls today’s eight households, the visiting order and protocol 2026.11-r1. The pack, the list and the schedule are now on the phone.',
+    text: 'Morning sync pulls today’s eight households, the visiting order and protocol 2026.11-r1. The pack, the list and the schedule are now on the device.',
     tag: 'Downloaded',
     tone: 'download',
   },
@@ -53,7 +53,7 @@ const MOMENTS = [
   {
     time: '17:31',
     title: 'Chikwanda · the receipt',
-    text: 'The clinic acknowledges the referral with a time. The worker sees it on the same phone that had no signal eight hours earlier.',
+    text: 'The clinic acknowledges the referral with a time. The worker sees it on the same device that had no signal eight hours earlier.',
     tag: 'Received',
     tone: 'online',
   },
@@ -71,7 +71,7 @@ const DISTRICT_HAS = [
   'Second opinions on mixed pictures',
   'The record of record for the district',
   'A referral receipt back to the worker',
-  'Protocol versions published to phones',
+  'Protocol versions published to devices',
   'An audit trail for every visit',
 ]
 
@@ -82,7 +82,7 @@ const PRINCIPLES = [
   },
   {
     title: 'No black box at the bedside',
-    text: 'Each card names the rule that fired and the pack section it came from, so a worker can see why the phone is telling her this.',
+    text: 'Each card names the rule that fired and the pack section it came from, so a worker can see why the device is telling her this.',
   },
   {
     title: 'The clinic decides',
@@ -101,7 +101,7 @@ const STEPS = [
   },
   {
     title: 'Local record',
-    text: 'Every visit is written to the phone before the next question is asked.',
+    text: 'Every visit is written to the device before the next question is asked.',
   },
   {
     title: 'Queue',
@@ -121,7 +121,7 @@ const FIREBASE = [
   { name: 'AI Logic', role: 'Gemini on the device and in the cloud, behind one interface.' },
   { name: 'Firestore', role: 'Visits, referrals and escalations, scoped to a clinic.' },
   { name: 'Authentication', role: 'The worker and her clinic — not a device id.' },
-  { name: 'Remote Config', role: 'The protocol version a phone should be running.' },
+  { name: 'Remote Config', role: 'The protocol version a device should be running.' },
   { name: 'App Check', role: 'Guards the sync and escalation endpoints.' },
 ]
 
@@ -230,7 +230,7 @@ function DeviceDemo() {
   const state = referred && online ? 'sent' : referred ? 'queued' : 'idle'
   const caption =
     state === 'sent'
-      ? 'Received at the clinic. The same phone had no signal all morning.'
+      ? 'Received at the clinic. The same device had no signal all morning.'
       : state === 'queued'
         ? 'Queued with a timestamp. Nothing is lost on the walk to the road.'
         : 'This is the live screen, not a screenshot. Tap Refer today, then find signal.'
@@ -285,7 +285,7 @@ function DeviceDemo() {
             {state === 'idle' && (
               <>
                 <Icon name="offline" size={14} />
-                <span>8 visits on this phone · queue empty</span>
+                <span>8 visits on this device · queue empty</span>
               </>
             )}
             {state === 'queued' && (
@@ -397,7 +397,7 @@ export default function Landing() {
               </h1>
               <p className="hero-lede">
                 Munda is a field app for community health workers where signal is a place you
-                walk to, not a promise. The protocol pack lives on the phone. Referrals queue with
+                walk to, not a promise. The protocol pack lives on the device. Referrals queue with
                 a timestamp and leave the moment she reaches the school.
               </p>
               <div className="hero-actions">
@@ -411,13 +411,13 @@ export default function Landing() {
               </div>
               <p className="hero-note">
                 Staff access only: a confirmed clinic email, a place on the district roster, and
-                the round assigned at the morning sync. The app opens offline once that phone is
+                the round assigned at the morning sync. The app opens offline once that device is
                 provisioned.
               </p>
               <dl className="hero-facts">
                 <div>
                   <dt>{LATEST_PACK.rules.length}</dt>
-                  <dd>protocol rules on the phone</dd>
+                  <dd>protocol rules on the device</dd>
                 </div>
                 <div>
                   <dt>0</dt>
@@ -527,7 +527,7 @@ export default function Landing() {
                   The split is <em>the product</em>.
                 </>
               }
-              lede="A local model that only works online is a demo. A cloud model that only works in the district office is a brochure. Munda runs the approved rules on the phone and sends only what the rules cannot settle."
+              lede="A local model that only works online is a demo. A cloud model that only works in the district office is a brochure. Munda runs the approved rules on the device and sends only what the rules cannot settle."
             />
 
             <div className="split-grid">
@@ -537,7 +537,7 @@ export default function Landing() {
                     <Icon name="offline" size={18} />
                   </span>
                   <div>
-                    <h3>On the phone</h3>
+                    <h3>On the device</h3>
                     <p>Always</p>
                   </div>
                 </div>
@@ -670,7 +670,7 @@ export default function Landing() {
                   </div>
                 </dl>
                 <p className="ref-receipt-note">
-                  The worker sees this on the same phone that was offline all morning.
+                  The worker sees this on the same device that was offline all morning.
                 </p>
               </article>
             </div>
@@ -688,7 +688,7 @@ export default function Landing() {
                   A new rule, without an <em>app update</em>.
                 </>
               }
-              lede="The district publishes a pack version. Phones pick it up at the next morning sync, keep running the old one until the download completes, and switch without losing a visit."
+              lede="The district publishes a pack version. Devices pick it up at the next morning sync, keep running the old one until the download completes, and switch without losing a visit."
             />
 
             <div className="proto-grid">
@@ -721,7 +721,7 @@ export default function Landing() {
                   <span>Signed by the district</span>
                 </div>
 
-                <p className="proto-list-label">Three of them, as the phone shows them</p>
+                <p className="proto-list-label">Three of them, as the device shows them</p>
 
                 <ul className={`proto-rules proto-rules--${version}`} key={version}>
                   {version === 'r2' && (
@@ -759,7 +759,7 @@ export default function Landing() {
                 </ul>
 
                 <p className="proto-foot">
-                  Downloaded at the clinic, stored on the phone, applied without an app-store
+                  Downloaded at the clinic, stored on the device, applied without an app-store
                   release.
                 </p>
               </div>
@@ -768,7 +768,7 @@ export default function Landing() {
                 <div className="proto-side-card">
                   <p className="aside-label">Why it matters</p>
                   <p>
-                    A protocol that takes six weeks to reach a phone is a protocol that is six
+                    A protocol that takes six weeks to reach a device is a protocol that is six
                     weeks out of date in a village.
                   </p>
                   <p>
@@ -837,7 +837,7 @@ export default function Landing() {
               label="Inside"
               title={
                 <>
-                  Small on the phone. <em>Boring at the district</em>.
+                  Small on the device. <em>Boring at the district</em>.
                 </>
               }
               lede="The interesting part is not the model. It is the contract between a device that may not have signal and a record that has to be right."
@@ -909,7 +909,7 @@ export default function Landing() {
             <div className="footer-brand">
               <Lockup size={34} />
               <p>
-                Maternal and child health visits for the last mile: the protocol on the phone, the
+                Maternal and child health visits for the last mile: the protocol on the device, the
                 referral in the queue, the receipt in her hand.
               </p>
             </div>
@@ -929,10 +929,6 @@ export default function Landing() {
                 <a href="#inside">Inside</a>
               </div>
             </nav>
-          </div>
-          <div className="footer-bottom">
-            <p>Munda · a demonstration build. Names, households and clinical answers are invented.</p>
-            <p>Illustrative content only — not for clinical use. No patient data.</p>
           </div>
         </div>
       </footer>

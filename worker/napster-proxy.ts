@@ -8,6 +8,7 @@ import {
   type DistrictAccount,
   type RosterEnv,
 } from '../src/server/rosterStore'
+import { assistantSession } from '../src/lib/assistantProfile'
 import { DISTRICT_CLINIC_CHAT_PATH, districtVideoPath, napsterChatAgent, NapsterError, startNapsterSession } from '../src/server/napster'
 
 /**
@@ -35,6 +36,8 @@ export interface NapsterProxyEnv extends RosterEnv {
   NAPSTER_DAILY_SESSIONS?: string
   /** Extra allowed browser origins, comma separated. */
   MUNDA_APP_ORIGINS?: string
+  /** Implicit tool ids the chat channel may call; unset means none. */
+  NAPSTER_ASSISTANT_TOOLS?: string
 }
 
 const LOCAL_ORIGINS = [
@@ -45,7 +48,7 @@ const LOCAL_ORIGINS = [
 ]
 
 type Result =
-  | { account: DistrictAccount }
+  | { account: DistrictAccount; uid: string }
   | { error: string; status: 401 | 403 | 503 }
 const roleLabels: Record<SignInRole, string> = { worker: 'Field worker', clinic: 'Clinic staff', admin: 'District administrator' }
 
@@ -107,7 +110,16 @@ async function districtAccount(
   if (!role && account.role === 'clinic') {
     return { error: 'The assistant is available to field workers and district administrators.', status: 403 }
   }
-  return { account }
+  return { account, uid: identity.uid }
+}
+
+/** The product context every session starts from: role, clinic, shell, pack. */
+function sessionContext(account: DistrictAccount, uid: string) {
+  return assistantSession({
+    role: account.role,
+    clinicName: 'clinicName' in account ? account.clinicName : undefined,
+    district: account.role === 'worker' ? account.district : undefined,
+  }, uid)
 }
 
 export function createNapsterProxy(verify: IdentityVerifier = verifyFirebaseToken) {
@@ -167,7 +179,11 @@ export function createNapsterProxy(verify: IdentityVerifier = verifyFirebaseToke
       return c.json({ error: `The Napster ${channel} channel is not configured for this workspace.` }, 503)
     }
     try {
-      return c.json({ channel, ...await startNapsterSession(c.env, access.account.email, channel, key, agent) })
+      const context = await sessionContext(access.account, access.uid)
+      // Tools are chat-only for now: the video surface hands its session to the
+      // Napster Web SDK, which this app does not yet listen to for tool calls.
+      const tools = channel === 'chat' ? c.env.NAPSTER_ASSISTANT_TOOLS : undefined
+      return c.json({ channel, ...await startNapsterSession(c.env, access.account.email, channel, key, agent, context, tools) })
     } catch (error) {
       return sessionFailure(c, error)
     }

@@ -2,12 +2,12 @@ import type { SecondOpinion, VisitReason } from '../types'
 import { appCheckConfigured } from './appcheck'
 
 /**
- * Gemini behind one interface: on the phone when Chrome can run the on-device
+ * Gemini behind one interface: on the device when Chrome can run the on-device
  * model, in the cloud otherwise.
  *
  * Firebase AI Logic routes `PREFER_ON_DEVICE` itself (SDK 12.5+): it uses the
  * on-device model when it is available and falls back to the cloud-hosted one.
- * `inferenceSource` on the response says which ran, so the phone can label the
+ * `inferenceSource` on the response says which ran, so the device can label the
  * note honestly. AI Logic is enforced by App Check, so without an App Check
  * provider there is no AI path at all — the local protocol pack still runs.
  *
@@ -121,7 +121,7 @@ export async function aiSecondOpinion(input: CaseForOpinion): Promise<SecondOpin
     return {
       ...draft,
       answeredBy: onDevice
-        ? 'Gemini on this phone · decision support'
+        ? 'Gemini on this device · decision support'
         : 'Gemini in the cloud · decision support',
       simulated: false,
       source: onDevice ? 'on-device' : 'cloud',

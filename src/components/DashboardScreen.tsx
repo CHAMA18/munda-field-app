@@ -147,7 +147,7 @@ export function DashboardScreen({
             </p>
             <h3>
               {counts.total === 0
-                ? 'No round on this phone yet.'
+                ? 'No round on this device yet.'
                 : remaining.length === 0
                   ? 'Every home is recorded.'
                   : `${remaining.length} home${remaining.length === 1 ? '' : 's'} still to visit`}
@@ -189,7 +189,7 @@ export function DashboardScreen({
               {counts.total === 0 ? (
                 <>
                   <strong>Nothing assigned yet.</strong> Run a morning sync to pull the round the
-                  district has for this worker.
+                  district has for this worker, or log a visit you made today from the Today tab.
                 </>
               ) : (
                 <>
@@ -273,7 +273,7 @@ export function DashboardScreen({
           </span>
         </div>
         <div className="db-stat db-stat--version">
-          <span className="db-stat-label">Protocol on this phone</span>
+          <span className="db-stat-label">Protocol on this device</span>
           <span className="db-stat-num">{protocol.version}</span>
           <span className="db-stat-sub">
             {pendingPack ? (
@@ -339,7 +339,7 @@ export function DashboardScreen({
 
       <section className="card db-device">
         <div className="card-head">
-          <p className="eyebrow">On this phone</p>
+          <p className="eyebrow">On this device</p>
           <span className={`chip chip--${offline.ready ? 'ok' : 'warn'}`}>{offline.label}</span>
         </div>
         <dl className="db-rows">

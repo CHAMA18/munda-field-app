@@ -14,14 +14,23 @@ import { ASSISTANT_PATHS } from '../lib/assistant'
 import type { SignInRole } from '../lib/credentials'
 import type { AdminChange, AdminPerson, AdminRecords, AdminRoster, AssistantSessionUsage, RecordSource, StoreActivity } from '../lib/admin'
 import { firestoreAccessToken } from './firestoreAccess'
+import { assistantSession } from '../lib/assistantProfile'
 import { napsterChatAgent, NapsterError, startNapsterSession } from './napster'
 import { hasVerifiedEmail, verifyFirebaseToken, type IdentityVerifier } from './auth'
 import { appCheckRequired, verifyAppCheckToken } from './appcheck'
-import { isAccountCurrent, listAdminAudit, listClinicRoster, listDistrictAccounts, lookupAccount, saveAdminAccount, setAccountActive, type DistrictAccount } from './rosterStore'
+import { isAccountCurrent, listAdminAudit, listClinicRoster, listDistrictAccounts, lookupAccount, rosterWritable, saveAdminAccount, setAccountActive, type DistrictAccount } from './rosterStore'
 import { sessionUsageToday } from './sessionQuota'
 import { canReviewPacks, isReviewablePack, listPackReviews, setPackReview } from './languageStore'
 import { validateRound } from '../lib/round'
-import { readRound, writeRound } from './roundStore'
+import {
+  listRoundPushes,
+  listRoundRevisions,
+  readRound,
+  readRoundDownload,
+  readRoundRevision,
+  recordRoundDownload,
+  writeRound,
+} from './roundStore'
 import {
   countClinicDocuments,
   FirestoreError,
@@ -83,9 +92,9 @@ app.options('/api/*', (c) => {
 app.get('/api/health', (c) => c.json({ ok: true, service: 'district-sync' }))
 
 /**
- * What the phone pulls in the morning: this worker's profile and the round the
+ * What the device pulls in the morning: this worker's profile and the round the
  * district has assigned. The district's schedule store is the only source; a
- * phone with nothing assigned gets an empty round, never a sample one.
+ * device with nothing assigned gets an empty round, never a sample one.
  */
 async function handleSchedule(
   c: Context<{ Bindings: DistrictEnv }>,
@@ -97,6 +106,8 @@ async function handleSchedule(
   if (account.role !== 'worker') return c.json({ error: 'Only a field worker account can load a round' }, 403)
 
   const round = await readRound(c.env, account.clinicId, account.workerId)
+  // A receipt for the desk: which version this device now has, and when.
+  await recordRoundDownload(c.env, account.clinicId, account.workerId, round.updatedAt).catch(() => {})
 
   return c.json({
     workerId: account.workerId,
@@ -117,10 +128,10 @@ async function handleSchedule(
 }
 
 /**
- * The pack the phone should run. Remote Config names a version; the Worker
+ * The pack the device should run. Remote Config names a version; the Worker
  * serves that exact pack when it has it. An unknown or missing version falls
  * back to the latest, so a bad Remote Config value can never leave a worker
- * without guidance — the phone still sees which version it actually got.
+ * without guidance — the device still sees which version it actually got.
  */
 app.get('/api/protocol/latest', (c) => {
   const requested = (c.req.query('version') ?? '').trim()
@@ -374,7 +385,7 @@ async function handleSync(c: Context<{ Bindings: DistrictEnv }>, verify: Identit
     status: 'accepted',
   }))
 
-  // Firestore first: if the district's Firestore is unreachable, the phone gets
+  // Firestore first: if the district's Firestore is unreachable, the device gets
   // a 502 and retries the batch instead of being told it was stored. A retry is
   // safe because every document id is the item's own id.
   if (mode !== 'off') {
@@ -499,7 +510,7 @@ const ALLOWED: Record<ClinicItemKind, ClinicActionName[]> = {
 type ClinicAccount = Extract<DistrictAccount, { role: 'clinic' }>
 
 /**
- * The desk is staff, not a phone. The request must carry a Firebase ID token for
+ * The desk is staff, not a device. The request must carry a Firebase ID token for
  * an account with the clinic role; the nurse's name and the clinic both come from
  * that account, never from the body.
  */
@@ -740,11 +751,17 @@ async function assistant(c: Context<{ Bindings: DistrictEnv }>, verify: Identity
     return c.json({ configured: chat, channels: { chat, video } })
   }
   if (account instanceof Response) return account
+  if (access instanceof Response) return access
   const agent = action === 'video' ? videoAgent : chatAgent
   if (!key || !agent) return c.json({ error: 'The Napster assistant is not configured for this workspace.' }, 503)
 
   try {
-    return c.json(await startNapsterSession(c.env, account.email, action, key, agent))
+    const context = await assistantSession({
+      role: account.role,
+      clinicName: 'clinicName' in account ? account.clinicName : undefined,
+      district: account.role === 'worker' ? account.district : undefined,
+    }, access.uid)
+    return c.json(await startNapsterSession(c.env, account.email, action, key, agent, context))
   } catch (error) {
     if (error instanceof NapsterError) return c.json({ error: error.message }, error.status)
     return c.json({ error: 'The Napster assistant could not connect. Try again.' }, 502)
@@ -769,7 +786,7 @@ async function adminRoster(c: Context<{ Bindings: DistrictEnv }>, verify: Identi
       administrator: { email: account.email, name: account.name },
       clinics,
       canManageAccess: !c.env.ROSTER_READ_ONLY,
-      canEditRoster: !!c.env.DB && !c.env.ROSTER_READ_ONLY,
+      canEditRoster: rosterWritable(c.env),
       administrators: accounts.flatMap((entry) => entry.role === 'admin' && entry.clinicIds.every((id) => account.clinicIds.includes(id))
         ? [{ email: entry.email, name: entry.name, clinicIds: entry.clinicIds, active: entry.active, revision: entry.revision }]
         : []),
@@ -975,11 +992,11 @@ function parseAdminChange(value: unknown): AdminChange | null {
 async function adminAccounts(c: Context<{ Bindings: DistrictEnv }>, verify: IdentityVerifier) {
   const account = await districtAdmin(c, verify)
   if (account instanceof Response) return account
-  if (!c.env.DB || c.env.ROSTER_READ_ONLY) return c.json({ error: 'Roster editing requires the district database.' }, 503)
+  if (!rosterWritable(c.env)) return c.json({ error: 'Roster editing requires the district database.' }, 503)
   const change = parseAdminChange(await c.req.json().catch(() => null))
   if (!change) return c.json({ error: 'Check the account details and clinic assignments.' }, 400)
   try {
-    const result = await saveAdminAccount({ ...c.env, DB: c.env.DB }, account, change)
+    const result = await saveAdminAccount(c.env, account, change)
     return result.ok ? c.json({ ok: true }) : c.json({ error: result.error }, result.status)
   } catch {
     return c.json({ error: 'The roster change could not be confirmed. Refresh and try again.' }, 503)
@@ -1020,6 +1037,79 @@ async function clinicRound(c: Context<{ Bindings: DistrictEnv }>, verify: Identi
     schedule: round.schedule,
     updatedAt: round.updatedAt,
     updatedBy: round.updatedBy,
+    lastDownload: await readRoundDownload(c.env, account.clinicId, workerId),
+  })
+}
+
+/** Past rounds for one worker, newest first: the undo a bad push needs. */
+async function clinicRoundHistory(c: Context<{ Bindings: DistrictEnv }>, verify: IdentityVerifier) {
+  const account = await clinicStaff(c, verify)
+  if (account instanceof Response) return account
+
+  const workerId = (c.req.query('workerId') ?? '').trim()
+  if (!workerId) return c.json({ error: 'Name the worker whose rounds you want' }, 400)
+
+  const roster = await listClinicRoster(c.env, account.clinicId)
+  const worker = roster.find((row) => row.role === 'worker' && row.workerId === workerId)
+  if (!worker) return c.json({ error: 'That worker is not at this clinic' }, 404)
+
+  return c.json({ revisions: await listRoundRevisions(c.env, account.clinicId, workerId) })
+}
+
+async function clinicRoundRestore(c: Context<{ Bindings: DistrictEnv }>, verify: IdentityVerifier) {
+  const account = await clinicStaff(c, verify)
+  if (account instanceof Response) return account
+
+  const body = (await c.req.json().catch(() => null)) as
+    { workerId?: unknown; revision?: unknown; expectedUpdatedAt?: unknown } | null
+  if (!body) return c.json({ error: 'Expected a round revision' }, 400)
+  const workerId = typeof body.workerId === 'string' ? body.workerId.trim() : ''
+  if (!workerId) return c.json({ error: 'Name the worker whose round you want to restore' }, 400)
+
+  const roster = await listClinicRoster(c.env, account.clinicId)
+  const worker = roster.find((row) => row.role === 'worker' && row.workerId === workerId)
+  if (!worker) return c.json({ error: 'That worker is not at this clinic' }, 404)
+
+  return restoreRound(c, account.clinicId, workerId, account.name, body)
+}
+
+/**
+ * Write an earlier revision back as the current round. It is a normal save, so
+ * the restore is itself a revision and can be undone the same way.
+ */
+async function restoreRound(
+  c: Context<{ Bindings: DistrictEnv }>,
+  clinicId: string,
+  workerId: string,
+  actor: string,
+  body: { revision?: unknown; expectedUpdatedAt?: unknown },
+): Promise<Response> {
+  const revision = typeof body.revision === 'number' ? body.revision : Number.NaN
+  if (!Number.isSafeInteger(revision) || revision < 1) return c.json({ error: 'Choose the round to restore' }, 400)
+  const expected = body.expectedUpdatedAt
+  if (expected != null && (typeof expected !== 'string' || !Number.isFinite(Date.parse(expected)))) {
+    return c.json({ error: 'Invalid round revision' }, 400)
+  }
+
+  const saved = await readRoundRevision(c.env, clinicId, workerId, revision)
+  if (!saved) return c.json({ error: 'That earlier round is no longer kept' }, 404)
+
+  const stored = await writeRound(
+    c.env,
+    clinicId,
+    workerId,
+    { households: saved.households, schedule: saved.schedule },
+    actor,
+    expected,
+    'restore',
+  )
+  if (!stored) return c.json({ error: 'The round changed at another desk. Reload before restoring.' }, 409)
+  return c.json({
+    ok: true,
+    workerId,
+    households: stored.households.length,
+    schedule: stored.schedule.length,
+    updatedAt: stored.updatedAt,
   })
 }
 
@@ -1062,6 +1152,148 @@ async function saveClinicRound(c: Context<{ Bindings: DistrictEnv }>, verify: Id
   })
 }
 
+/* ------------------------------------------------- district round surfaces */
+
+/**
+ * A district administrator covers several clinics. Everything below resolves a
+ * worker only inside that scope, so one district cannot read another's rounds.
+ */
+async function districtWorker(
+  c: Context<{ Bindings: DistrictEnv }>,
+  clinicIds: string[],
+  workerId: string,
+): Promise<{ workerId: string; clinicId: string; name: string } | Response> {
+  const roster = await listDistrictAccounts(c.env)
+  const worker = roster.find((row) =>
+    row.role === 'worker' && row.workerId === workerId && clinicIds.includes(row.clinicId))
+  if (!worker || worker.role !== 'worker') {
+    return c.json({ error: 'That worker is outside your clinics' }, 404)
+  }
+  return { workerId: worker.workerId, clinicId: worker.clinicId, name: worker.name }
+}
+
+async function districtRounds(c: Context<{ Bindings: DistrictEnv }>, verify: IdentityVerifier) {
+  const account = await districtAdmin(c, verify)
+  if (account instanceof Response) return account
+
+  const roster = await listDistrictAccounts(c.env)
+  const workers = []
+  for (const row of roster) {
+    if (row.role !== 'worker' || !account.clinicIds.includes(row.clinicId)) continue
+    const round = await readRound(c.env, row.clinicId, row.workerId)
+    const download = await readRoundDownload(c.env, row.clinicId, row.workerId)
+    workers.push({
+      workerId: row.workerId,
+      name: row.name,
+      email: row.email,
+      clinicId: row.clinicId,
+      clinicName: row.clinicName,
+      active: row.active,
+      households: round.households.length,
+      visits: round.schedule.length,
+      roundUpdatedAt: round.updatedAt,
+      updatedBy: round.updatedBy,
+      lastDownloadAt: download?.at ?? null,
+      downloadedRoundAt: download?.roundUpdatedAt ?? null,
+    })
+  }
+  workers.sort((a, b) => a.clinicName.localeCompare(b.clinicName) || a.name.localeCompare(b.name))
+  return c.json({ workers })
+}
+
+async function districtRoundGet(c: Context<{ Bindings: DistrictEnv }>, verify: IdentityVerifier) {
+  const account = await districtAdmin(c, verify)
+  if (account instanceof Response) return account
+
+  const workerId = (c.req.query('workerId') ?? '').trim()
+  if (!workerId) return c.json({ error: 'Name the worker whose round you want' }, 400)
+  const target = await districtWorker(c, account.clinicIds, workerId)
+  if (target instanceof Response) return target
+
+  const round = await readRound(c.env, target.clinicId, target.workerId)
+  return c.json({
+    clinicId: target.clinicId,
+    workerId: target.workerId,
+    workerName: target.name,
+    households: round.households,
+    schedule: round.schedule,
+    updatedAt: round.updatedAt,
+    updatedBy: round.updatedBy,
+    lastDownload: await readRoundDownload(c.env, target.clinicId, target.workerId),
+  })
+}
+
+async function districtRoundSave(c: Context<{ Bindings: DistrictEnv }>, verify: IdentityVerifier) {
+  const account = await districtAdmin(c, verify)
+  if (account instanceof Response) return account
+
+  const body = (await c.req.json().catch(() => null)) as
+    { workerId?: unknown; expectedUpdatedAt?: unknown } | null
+  if (!body || typeof body !== 'object') return c.json({ error: 'Expected a round' }, 400)
+  const workerId = typeof body.workerId === 'string' ? body.workerId.trim() : ''
+  if (!workerId) return c.json({ error: 'Name the worker this round belongs to' }, 400)
+  const target = await districtWorker(c, account.clinicIds, workerId)
+  if (target instanceof Response) return target
+
+  const expected = body.expectedUpdatedAt
+  if (expected != null && (typeof expected !== 'string' || !Number.isFinite(Date.parse(expected)))) {
+    return c.json({ error: 'Invalid round revision' }, 400)
+  }
+  const round = validateRound(body)
+  if (!round.ok) return c.json({ error: round.error }, 400)
+
+  const stored = await writeRound(
+    c.env,
+    target.clinicId,
+    target.workerId,
+    { households: round.households, schedule: round.schedule },
+    `${account.name} (district)`,
+    expected,
+  )
+  if (!stored) return c.json({ error: 'The round changed at another desk. Copy any edits and reload before saving.' }, 409)
+  return c.json({
+    ok: true,
+    workerId: target.workerId,
+    households: stored.households.length,
+    schedule: stored.schedule.length,
+    updatedAt: stored.updatedAt,
+  })
+}
+
+async function districtRoundHistory(c: Context<{ Bindings: DistrictEnv }>, verify: IdentityVerifier) {
+  const account = await districtAdmin(c, verify)
+  if (account instanceof Response) return account
+
+  const workerId = (c.req.query('workerId') ?? '').trim()
+  if (!workerId) return c.json({ error: 'Name the worker whose rounds you want' }, 400)
+  const target = await districtWorker(c, account.clinicIds, workerId)
+  if (target instanceof Response) return target
+
+  return c.json({ revisions: await listRoundRevisions(c.env, target.clinicId, target.workerId) })
+}
+
+async function districtRoundRestore(c: Context<{ Bindings: DistrictEnv }>, verify: IdentityVerifier) {
+  const account = await districtAdmin(c, verify)
+  if (account instanceof Response) return account
+
+  const body = (await c.req.json().catch(() => null)) as
+    { workerId?: unknown; revision?: unknown; expectedUpdatedAt?: unknown } | null
+  if (!body) return c.json({ error: 'Expected a round revision' }, 400)
+  const workerId = typeof body.workerId === 'string' ? body.workerId.trim() : ''
+  if (!workerId) return c.json({ error: 'Name the worker whose round you want to restore' }, 400)
+  const target = await districtWorker(c, account.clinicIds, workerId)
+  if (target instanceof Response) return target
+
+  return restoreRound(c, target.clinicId, target.workerId, `${account.name} (district)`, body)
+}
+
+/** Every round push across the administrator's clinics: the round audit trail. */
+async function adminRounds(c: Context<{ Bindings: DistrictEnv }>, verify: IdentityVerifier) {
+  const account = await districtAdmin(c, verify)
+  if (account instanceof Response) return account
+  return c.json({ pushes: await listRoundPushes(c.env, account.clinicIds) })
+}
+
 export function registerClinicRoutes(
   instance: Hono<{ Bindings: DistrictEnv }>,
   verify: IdentityVerifier,
@@ -1071,6 +1303,14 @@ export function registerClinicRoutes(
   instance.post('/api/clinic/team', (c) => clinicTeamMember(c, verify))
   instance.get('/api/clinic/round', (c) => clinicRound(c, verify))
   instance.put('/api/clinic/round', (c) => saveClinicRound(c, verify))
+  instance.get('/api/clinic/round/history', (c) => clinicRoundHistory(c, verify))
+  instance.post('/api/clinic/round/restore', (c) => clinicRoundRestore(c, verify))
+  instance.get('/api/district/rounds', (c) => districtRounds(c, verify))
+  instance.get('/api/district/round', (c) => districtRoundGet(c, verify))
+  instance.put('/api/district/round', (c) => districtRoundSave(c, verify))
+  instance.get('/api/district/round/history', (c) => districtRoundHistory(c, verify))
+  instance.post('/api/district/round/restore', (c) => districtRoundRestore(c, verify))
+  instance.get('/api/admin/rounds', (c) => adminRounds(c, verify))
   instance.post('/api/clinic/referrals/:id/claim', (c) =>
     inboxAction(c, verify, 'referral', 'claim'),
   )
@@ -1156,7 +1396,7 @@ export function createApp(verify: IdentityVerifier = verifyFirebaseToken, assist
 
 /**
  * A small in-isolate limiter for the two write surfaces. It is not a district
- * quota — Cloudflare sits in front of that — but it stops one phone or one
+ * quota — Cloudflare sits in front of that — but it stops one device or one
  * script from hammering sign-in-adjacent endpoints in a loop.
  */
 const buckets = new Map<string, { count: number; resetAt: number }>()

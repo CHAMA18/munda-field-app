@@ -1,5 +1,5 @@
 /**
- * IDs for records created on the phone.
+ * IDs for records created on the device.
  *
  * Every item that can be queued gets its id here, on the device, before it is
  * ever sent. The same id is reused on every retry, which is what lets the

@@ -1,25 +1,39 @@
 {
+  "id": "/app.html",
   "name": "Munda field visits",
   "short_name": "Munda",
-  "description": "Offline maternal and child health home visits for community health workers.",
+  "description": "Offline maternal and child health visits: the protocol pack, the round and every record on the device.",
   "start_url": "/app.html",
   "scope": "/",
   "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
   "background_color": "#FBF4E8",
   "theme_color": "#FBF4E8",
-  "orientation": "portrait",
+  "categories": ["medical", "productivity"],
   "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
     {
       "src": "/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
-    },
-    {
-      "src": "/icon-maskable.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "maskable"
     }
   ]
 }

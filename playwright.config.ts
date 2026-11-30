@@ -26,8 +26,10 @@ export default defineConfig({
       VITE_E2E: '1',
       E2E_TOKEN: 'e2e-id-token',
       E2E_CLINIC_TOKEN: 'e2e-clinic-token',
+      E2E_ADMIN_TOKEN: 'e2e-admin-token',
       E2E_EMAIL: 'tendai@chikwanda.munda.health',
       E2E_CLINIC_EMAIL: 'desk@chikwanda.munda.health',
+      E2E_ADMIN_EMAIL: 'admin@chikwanda.munda.health',
       E2E_ROUND: 'tests/e2e/round.json',
       MUNDA_ROSTER: JSON.stringify({
         'tendai@chikwanda.munda.health': {
@@ -43,6 +45,11 @@ export default defineConfig({
           clinicId: 'clinic-e2e',
           clinicName: 'Chikwanda Clinic',
           name: 'Sister Rudo',
+        },
+        'admin@chikwanda.munda.health': {
+          role: 'admin',
+          clinicIds: ['clinic-e2e'],
+          name: 'District Officer',
         },
       }),
     },

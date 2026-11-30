@@ -1,12 +1,12 @@
-import { useEffect, useRef } from 'react'
 import { useApp, useCounts } from '../store'
 import { TAB_GROUPS, TABS } from './TabBar'
 import { t } from '../lib/i18n'
 import { Icon } from './Icon'
+import { useDrawerDismissal } from './useDrawerDismissal'
 import type { Tab } from '../App'
 
 /**
- * The phone's section menu.
+ * The device's section menu.
  *
  * A 360px bar cannot carry six labelled tabs without shrinking every label to
  * the point where it is read rather than recognised. Below 900px the bar keeps
@@ -28,26 +28,10 @@ export function NavDrawer({
 }) {
   const counts = useCounts()
   const language = useApp((state) => state.language)
-  const closeRef = useRef<HTMLButtonElement>(null)
-
-  useEffect(() => {
-    if (!open) return
-    closeRef.current?.focus()
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    // A desk window widened while the drawer is open has its own sidebar.
-    const wide = window.matchMedia('(min-width: 900px)')
-    const onWide = () => {
-      if (wide.matches) onClose()
-    }
-    wide.addEventListener('change', onWide)
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      wide.removeEventListener('change', onWide)
-    }
-  }, [open, onClose])
+  const theme = useApp((state) => state.theme)
+  const setTheme = useApp((state) => state.setTheme)
+  const signOut = useApp((state) => state.signOut)
+  const { closeRef, dialogRef } = useDrawerDismissal(open, onClose)
 
   if (!open) return null
 
@@ -61,7 +45,7 @@ export function NavDrawer({
   return (
     <>
       <button className="drawer-scrim" tabIndex={-1} lang={language} aria-label={t(language, 'nav.closeSections')} onClick={onClose} />
-      <aside className="drawer" role="dialog" aria-modal="true" lang={language} aria-label={t(language, 'nav.sections')}>
+      <aside ref={dialogRef} className="drawer" role="dialog" aria-modal="true" lang={language} aria-label={t(language, 'nav.sections')}>
         <div className="drawer-head">
           <p className="drawer-title">{t(language, 'nav.sections')}</p>
           <button ref={closeRef} className="icon-btn" onClick={onClose} aria-label={t(language, 'nav.closeSections')}>
@@ -109,6 +93,36 @@ export function NavDrawer({
             </div>
           ))}
         </nav>
+
+        {/* The device's own controls: the desk rail has these in its footer,
+            so the drawer carries them here instead of a sixth tab. */}
+        <div className="drawer-account">
+          <p className="drawer-group-label">This device</p>
+          <button
+            type="button"
+            className="drawer-link"
+            aria-pressed={theme === 'dark'}
+            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+          >
+            <span className="drawer-link-icon">
+              <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={18} />
+            </span>
+            <span className="drawer-link-label">{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
+          </button>
+          <button
+            type="button"
+            className="drawer-link drawer-link--signout"
+            onClick={() => {
+              onClose()
+              signOut()
+            }}
+          >
+            <span className="drawer-link-icon">
+              <Icon name="logout" size={18} />
+            </span>
+            <span className="drawer-link-label">Sign out</span>
+          </button>
+        </div>
       </aside>
     </>
   )
