@@ -151,8 +151,16 @@ export function AssistantChat({ surface, uid, onOpenFallback, onDenied, startWit
     setError(note)
   }
 
-  /** Answers a tool call on the socket the session already holds. */
-  function answerTool(session: Session, callId: string, output: Record<string, unknown>) {
+  /**
+   * Answers a tool call on the socket the session already holds.
+   *
+   * The output must be a string. Sending an object is accepted by the socket but
+   * arrives at the model as `{}` — a live session answered a call with
+   * `{ round: [...] }` and the assistant replied with the literal "{}". The same
+   * call answered with a sentence produced the right summary, so everything the
+   * agent reads is flattened to text here.
+   */
+  function answerTool(session: Session, callId: string, output: string) {
     if (session.socket?.readyState !== WebSocket.OPEN) return
     session.socket.send(JSON.stringify({ type: 'send_function_output', data: { call_id: callId, output, delay: false } }))
   }
@@ -184,15 +192,16 @@ export function AssistantChat({ surface, uid, onOpenFallback, onDenied, startWit
       const state = useApp.getState()
       const plan = planToolCall(call, state.households, state.schedule, state.visits)
       if (plan.kind === 'context') {
-        answerTool(session, call.callId, { round: plan.rows, note: 'Names stay on the worker\'s device; refer to homes by reference.' })
+        const rows = plan.rows.length
+          ? plan.rows.map((row) => `${row.reference}: ${row.village}, ${row.reason}, ${row.done ? 'done' : 'not done'}`).join('; ')
+          : 'No visits are on the round today.'
+        answerTool(session, call.callId, `Today's round — ${rows}. Names stay on the worker's device, so refer to homes by reference.`)
       } else if (plan.kind === 'error') {
-        answerTool(session, call.callId, { error: plan.message })
+        answerTool(session, call.callId, plan.message)
       } else {
         setDraft(plan.draft)
-        answerTool(session, call.callId, {
-          status: 'awaiting_worker_approval',
-          draft: { kind: plan.draft.kind, reference: plan.draft.reference, text: plan.draft.text },
-        })
+        const label = plan.draft.kind === 'follow-up' ? 'Follow-up' : 'Visit note'
+        answerTool(session, call.callId, `${label} drafted for ${plan.draft.reference}: "${plan.draft.text}". Awaiting the worker's approval — it is not saved yet, so say it is a draft.`)
       }
       return
     }

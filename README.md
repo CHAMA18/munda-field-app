@@ -426,6 +426,10 @@ The script is idempotent: it updates a tool that already exists instead of
 creating a duplicate, and merges the ids into the agent's own `functions` with a
 `PATCH`, leaving its name, voice and FAQ collection alone.
 
+Tool output is sent back as **text**. The socket accepts an object, but the model
+receives it as `{}` and replies with that literally — a live session did exactly
+that until the output was flattened to a sentence.
+
 Tools must live on the **agent**. Passing `functions` on the connection request
 is accepted with a 200 but the model never sees it — a probe agent with the same
 three tools attached called `list_today_visits` immediately, while the same ids
