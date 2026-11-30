@@ -36,8 +36,6 @@ export interface NapsterProxyEnv extends RosterEnv {
   NAPSTER_DAILY_SESSIONS?: string
   /** Extra allowed browser origins, comma separated. */
   MUNDA_APP_ORIGINS?: string
-  /** Implicit tool ids the chat channel may call; unset means none. */
-  NAPSTER_ASSISTANT_TOOLS?: string
 }
 
 const LOCAL_ORIGINS = [
@@ -180,10 +178,7 @@ export function createNapsterProxy(verify: IdentityVerifier = verifyFirebaseToke
     }
     try {
       const context = await sessionContext(access.account, access.uid)
-      // Tools are chat-only for now: the video surface hands its session to the
-      // Napster Web SDK, which this app does not yet listen to for tool calls.
-      const tools = channel === 'chat' ? c.env.NAPSTER_ASSISTANT_TOOLS : undefined
-      return c.json({ channel, ...await startNapsterSession(c.env, access.account.email, channel, key, agent, context, tools) })
+      return c.json({ channel, ...await startNapsterSession(c.env, access.account.email, channel, key, agent, context) })
     } catch (error) {
       return sessionFailure(c, error)
     }

@@ -21,8 +21,6 @@
     "NAPSTER_DAILY_SESSIONS": "40",
     "NAPSTER_AGENT_ID": "bb419c47-a030-46e0-beab-03ac8850c7c8",
     "NAPSTER_FIELD_AGENT_ID": "bb419c47-a030-46e0-beab-03ac8850c7c8",
-    "NAPSTER_VIDEO_AGENT_ID": "bb419c47-a030-46e0-beab-03ac8850c7c8",
-    // Implicit tools the chat channel may call. Unset disables drafting.
-    "NAPSTER_ASSISTANT_TOOLS": "list_today_visits,draft_visit_note,create_follow_up"
+    "NAPSTER_VIDEO_AGENT_ID": "bb419c47-a030-46e0-beab-03ac8850c7c8"
   }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { main, parseArgs, publishTools, TOOL_DEFINITIONS, ToolError } from '../scripts/attach-assistant-tools'
+import { attachToAgent, main, parseArgs, publishTools, TOOL_DEFINITIONS, ToolError } from '../scripts/attach-assistant-tools'
 
 type Call = { url: string; method: string; body?: unknown }
 
@@ -51,9 +51,48 @@ describe('publishing tools', () => {
   })
 })
 
+describe('attaching to an agent', () => {
+  const agent = {
+    id: 'a1', companionId: 'c1', name: 'Munda', language: 'en', voiceId: 'v1',
+    functions: ['search_approved_knowledge'], faqCollections: ['faq1'],
+    providerSettings: { temperature: 0.4 }, mode: 'conversation', tags: { product: 'munda' },
+  }
+  function agentFetch() {
+    const writes: { url: string; body: any }[] = []
+    const impl = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input)
+      if (init?.method === 'PATCH') {
+        writes.push({ url, body: JSON.parse(String(init.body)) })
+        return new Response(JSON.stringify({ ok: true }), { status: 200 })
+      }
+      return new Response(JSON.stringify(agent), { status: 200 })
+    }) as typeof fetch
+    return { writes, impl }
+  }
+
+  test('merges the tools into the agent and touches nothing else', async () => {
+    const { writes, impl } = agentFetch()
+    const result = await attachToAgent(KEY, 'a1', ['draft_visit_note'], () => {}, impl)
+    expect(result).toEqual({ added: ['draft_visit_note'], total: 2 })
+    expect(writes[0]).toMatchObject({ url: expect.stringContaining('/agents/a1'), body: {
+      functions: ['search_approved_knowledge', 'draft_visit_note'],
+    } })
+    expect(Object.keys(writes[0].body)).toEqual(['functions'])
+  })
+
+  test('a second run writes nothing', async () => {
+    const { writes, impl } = agentFetch()
+    const result = await attachToAgent(KEY, 'a1', ['search_approved_knowledge'], () => {}, impl)
+    expect(result.added).toEqual([])
+    expect(writes).toHaveLength(0)
+  })
+})
+
 describe('the command line', () => {
   test('accepts the documented flags and refuses anything else', () => {
-    expect(parseArgs(['--dry-run', '--json'])).toEqual({ dryRun: true, json: true })
+    expect(parseArgs(['--dry-run', '--json'])).toEqual({ dryRun: true, json: true, agents: [] })
+    expect(parseArgs(['--agent', 'a1', '--agent', 'a2']).agents).toEqual(['a1', 'a2'])
+    expect(() => parseArgs(['--agent'])).toThrow(ToolError)
     expect(() => parseArgs(['--nope'])).toThrow(ToolError)
   })
 

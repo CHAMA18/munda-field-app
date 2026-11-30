@@ -136,17 +136,64 @@ export async function publishTools(
   return published
 }
 
-export function parseArgs(argv: string[]): { dryRun: boolean; json: boolean } {
-  const args = { dryRun: false, json: false }
-  for (const entry of argv) {
+export function parseArgs(argv: string[]): { dryRun: boolean; json: boolean; agents: string[] } {
+  const args = { dryRun: false, json: false, agents: [] as string[] }
+  for (let index = 0; index < argv.length; index += 1) {
+    const entry = argv[index]
     if (entry === '--dry-run') args.dryRun = true
     else if (entry === '--json') args.json = true
-    else if (entry === '--help' || entry === '-h') throw new ToolError(
-      'Usage: bun scripts/attach-assistant-tools.ts [--dry-run] [--json]\n\nReads NAPSTER_API_KEY from the environment or .env.',
+    else if (entry === '--agent') {
+      const id = argv[index + 1]?.trim()
+      if (!id) throw new ToolError('--agent needs an agent id.')
+      args.agents.push(id)
+      index += 1
+    } else if (entry === '--help' || entry === '-h') throw new ToolError(
+      'Usage: bun scripts/attach-assistant-tools.ts [--agent <id>]... [--dry-run] [--json]\n\n' +
+      'Publishes the tools, then attaches them to each agent, keeping the tools it already has.\n' +
+      'Reads NAPSTER_API_KEY from the environment or .env.',
     )
     else throw new ToolError(`Unknown option ${entry}. Try --help.`)
   }
   return args
+}
+
+/**
+ * Tools are exposed to the model by the agent, not by the connection: a
+ * connection-level `functions` list is accepted but never reaches the LLM (a
+ * probe agent with the same tools attached called them immediately, the same
+ * tools passed on the connection were invisible). So the ids are merged into
+ * the agent's own functions array. Agents update with PATCH, which leaves the
+ * rest of the configuration — name, voice, FAQ collection — untouched.
+ */
+export async function attachToAgent(
+  apiKey: string,
+  agentId: string,
+  ids: string[],
+  log: (line: string) => void,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ added: string[]; total: number }> {
+  const headers = { 'X-Api-Key': apiKey, 'content-type': 'application/json' }
+  const read = await fetchImpl(`${NAPSTER_API}/agents/${encodeURIComponent(agentId)}`, { headers })
+  if (!read.ok) throw new ToolError(`Could not read agent ${agentId} (${read.status}).`)
+  const agent = await read.json().catch(() => null) as Record<string, unknown> | null
+  if (!agent) throw new ToolError(`Napster returned an unreadable agent ${agentId}.`)
+  const existing = Array.isArray(agent.functions) ? agent.functions.filter((id): id is string => typeof id === 'string') : []
+  const added = ids.filter((id) => !existing.includes(id))
+  if (!added.length) {
+    log(`${agentId} already has every tool (${existing.join(', ')}).`)
+    return { added, total: existing.length }
+  }
+  const write = await fetchImpl(`${NAPSTER_API}/agents/${encodeURIComponent(agentId)}`, {
+    method: 'PATCH',
+    headers,
+    body: JSON.stringify({ functions: [...existing, ...added] }),
+  })
+  if (!write.ok) {
+    const detail = await write.text().catch(() => '')
+    throw new ToolError(redact(`Napster refused agent ${agentId} (${write.status})${detail ? `: ${detail.slice(0, 200)}` : ''}.`, apiKey))
+  }
+  log(`${agentId} now offers ${[...existing, ...added].join(', ')}.`)
+  return { added, total: existing.length + added.length }
 }
 
 export async function main(
@@ -175,6 +222,11 @@ export async function main(
     const published = await publishTools(key, (line) => {
       if (!args.json) log(line)
     }, fetchImpl)
+    for (const agentId of args.agents) {
+      await attachToAgent(key, agentId, published.map((tool) => tool.id), (line) => {
+        if (!args.json) log(line)
+      }, fetchImpl)
+    }
     if (args.json) log(JSON.stringify(published, null, 2))
     else {
       const ids = published.map((tool) => tool.id)

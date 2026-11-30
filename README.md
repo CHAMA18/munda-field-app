@@ -349,9 +349,8 @@ Set `NAPSTER_API_KEY`, `NAPSTER_AGENT_ID` for district admins, and
 Clinic chat uses the field agent unless `NAPSTER_CLINIC_AGENT_ID` is set.
 Set `NAPSTER_VIDEO_AGENT_ID` to a published Omniagent with WebRTC enabled to
 offer **Start video** on the web. All three roles use that video agent.
-Set `NAPSTER_ASSISTANT_TOOLS` to the tool ids from
-`scripts/attach-assistant-tools.ts` to let chat draft visit notes; unset means
-chat can only talk.
+The agent itself carries the tools, so draft-and-approve only works once they are
+attached to the published agent with `scripts/attach-assistant-tools.ts` (below).
 For local development, use the ignored `.env.local` file and restart Vite.
 The district Worker opens sessions after checking the caller's current D1
 roster entry and Firebase sign-in time. Netlify uses the same Worker and
@@ -416,15 +415,23 @@ being discussed, and every write waits for the field worker:
 | `draft_visit_note` | Drafts a note for one reference. The worker sees a card and taps **Save to visit**; only then is it added to the visit's note field. |
 | `create_follow_up` | Drafts a follow-up line (date and reason) for the same approval. |
 
-Publish the tools and put their ids on the worker:
+Publish the tools and attach them to the agent the app signs people into:
 
 ```bash
-NAPSTER_API_KEY=... bun scripts/attach-assistant-tools.ts
-# then set NAPSTER_ASSISTANT_TOOLS to the printed ids
+NAPSTER_API_KEY=... bun scripts/attach-assistant-tools.ts \
+  --agent bb419c47-a030-46e0-beab-03ac8850c7c8
 ```
 
 The script is idempotent: it updates a tool that already exists instead of
-creating a duplicate. A draft that times out, or a household with no open visit,
+creating a duplicate, and merges the ids into the agent's own `functions` with a
+`PATCH`, leaving its name, voice and FAQ collection alone.
+
+Tools must live on the **agent**. Passing `functions` on the connection request
+is accepted with a 200 but the model never sees it — a probe agent with the same
+three tools attached called `list_today_visits` immediately, while the same ids
+sent on the connection were answered with "I don't have a function called
+list_today_visits". That is also why the assistant is only as Munda-aware as the
+agent it points at: the current agent is a borrowed "Understudy" agent. A draft that times out, or a household with no open visit,
 is refused with words the agent can relay, and a discarded draft is never saved.
 
 Privacy is unchanged: Napster already hears what the worker says, so a tool
