@@ -233,7 +233,7 @@ export async function main(
       if (readToolIds(ids.join(',')).length !== ids.length) {
         log('Warning: a returned id did not look like a Napster id; check the output above.')
       }
-      log(`\nSet NAPSTER_ASSISTANT_TOOLS=${ids.join(',')} on the worker.`)
+      log(`\nTools live on the agent. Pass --agent <id> to attach them to an agent the app signs people into.`)
     }
     return 0
   } catch (error) {

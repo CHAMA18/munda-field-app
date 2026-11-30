@@ -19,8 +19,8 @@
     // Sessions per account per day, counted in D1 (napster_sessions). Leave
     // unset to use the district default of 40.
     "NAPSTER_DAILY_SESSIONS": "40",
-    "NAPSTER_AGENT_ID": "bb419c47-a030-46e0-beab-03ac8850c7c8",
-    "NAPSTER_FIELD_AGENT_ID": "bb419c47-a030-46e0-beab-03ac8850c7c8",
-    "NAPSTER_VIDEO_AGENT_ID": "bb419c47-a030-46e0-beab-03ac8850c7c8"
+    "NAPSTER_AGENT_ID": "8cceb9e8-3328-460c-a045-79fc074de1d7",
+    "NAPSTER_FIELD_AGENT_ID": "8cceb9e8-3328-460c-a045-79fc074de1d7",
+    "NAPSTER_VIDEO_AGENT_ID": "8cceb9e8-3328-460c-a045-79fc074de1d7"
   }
 }
