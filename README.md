@@ -7,6 +7,10 @@ point sends the day's records and brings back the clinic's receipt.
 
 Built around Tendai, a CHW covering 80 households across three villages.
 
+**Live:** https://munda.thestackone.com — the landing page, the field app at
+`/app.html`, the clinic desk at `/clinic.html` and district admin at `/admin.html`.
+[What is deployed where](DEPLOYED.md) records the hosts behind each surface.
+
 ---
 
 ## Safety statement — read this first
@@ -692,3 +696,12 @@ own fixtures (`tests/fixtures.ts`), which never enter the bundle.
 
 The bundled packs remain illustrative until the district supplies an approved
 release. The app displays that status alongside the guidance.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
+
+The clinical protocol content under `src/data/` is **not** covered by that
+permission in a way that makes it usable for patient care: it is illustrative demo
+material, has not been clinically reviewed, and must be replaced by a district
+approved pack before any pilot. See the safety statement at the top of this file.
