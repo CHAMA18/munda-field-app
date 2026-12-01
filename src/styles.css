@@ -1613,6 +1613,47 @@ dl {
   margin-top: 2px;
 }
 
+/* Pictograms for danger signs: the picture reads before the words do. */
+.choice-pic,
+.flag-pic,
+.toggle-pic,
+.g-pic {
+  flex: none;
+  color: var(--clay-deep);
+}
+
+.choice-pic,
+.flag-pic {
+  margin-top: 1px;
+}
+
+.toggle-pic,
+.g-pic {
+  vertical-align: -3px;
+}
+
+/* Spoken guidance: the same card, read aloud by the device. */
+.listen {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.listen--on {
+  border-color: var(--clay);
+  color: var(--clay-deep);
+  background: var(--clay-soft);
+}
+
 .choice--on {
   border-color: var(--ink);
   background: #fffaf0;
@@ -1735,6 +1776,12 @@ dl {
 
 .toggle-row .field-help {
   display: block;
+}
+
+.toggle-row .field-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .toggle-row--danger .field-label {

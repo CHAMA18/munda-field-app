@@ -118,17 +118,22 @@ export function ToggleRow({
   value,
   onChange,
   danger,
+  icon,
 }: {
   label: string
   hint?: string
   value: boolean | undefined
   onChange: (next: boolean) => void
   danger?: boolean
+  icon?: import('./Icon').IconName
 }) {
   return (
     <div className={`toggle-row${danger ? ' toggle-row--danger' : ''}`}>
       <div>
-        <span className="field-label">{label}</span>
+        <span className="field-label">
+          {icon && <Icon name={icon} size={17} className="toggle-pic" />}
+          {label}
+        </span>
         {hint && <span className="field-help">{hint}</span>}
       </div>
       <div className="mini-seg" role="group" aria-label={label}>

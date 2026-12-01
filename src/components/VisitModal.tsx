@@ -10,6 +10,8 @@ import { Sheet } from './bits'
 import { PackProvenanceLine } from './PackProvenance'
 import { FieldInput } from './FieldInput'
 import { Icon } from './Icon'
+import { ListenButton } from './ListenButton'
+import { pictogramForRule } from '../lib/pictograms'
 import { ReferralSheet } from './ReferralSheet'
 import { EscalationSheet } from './EscalationSheet'
 
@@ -38,6 +40,7 @@ export function VisitModal({ visitId, onClose }: { visitId: string; onClose: () 
   const setAnswer = useApp((state) => state.setAnswer)
   const completeVisit = useApp((state) => state.completeVisit)
   const askAssistant = useApp((state) => state.askAssistant)
+  const language = useApp((state) => state.language)
 
   if (!visit || !household) return null
 
@@ -195,7 +198,7 @@ export function VisitModal({ visitId, onClose }: { visitId: string; onClose: () 
             </section>
           ))}
 
-          <GuidanceBlock items={guidance} hasAnswers={hasAnswers} pack={protocol} />
+          <GuidanceBlock items={guidance} hasAnswers={hasAnswers} pack={protocol} lang={language} />
         </div>
 
         <footer className="visit-foot">
@@ -277,10 +280,12 @@ function GuidanceBlock({
   items,
   hasAnswers,
   pack,
+  lang,
 }: {
   items: GuidanceItemType[]
   hasAnswers: boolean
   pack: ProtocolPack
+  lang: string
 }) {
   return (
     <section className="guidance">
@@ -300,7 +305,7 @@ function GuidanceBlock({
       )}
 
       {items.map((item) => (
-        <GuidanceCard item={item} key={item.ruleId} />
+        <GuidanceCard item={item} lang={lang} key={item.ruleId} />
       ))}
 
       <PackProvenanceLine pack={pack} />
@@ -313,11 +318,19 @@ function GuidanceBlock({
   )
 }
 
-function GuidanceCard({ item }: { item: GuidanceItemType }) {
+function GuidanceCard({ item, lang }: { item: GuidanceItemType; lang: string }) {
+  const pic = pictogramForRule(item.ruleId, item.tone)
   return (
     <article className={`g g--${item.tone}`}>
       <header className="g-head">
-        <span className="g-tone">{toneLabel(item.tone)}</span>
+        <span className="g-tone">
+          {pic && <Icon name={pic} size={15} className="g-pic" />}
+          {toneLabel(item.tone)}
+        </span>
+        <ListenButton
+          text={[item.title, item.note, ...item.steps].filter(Boolean).join('. ')}
+          lang={lang}
+        />
         <span className="g-ref">{item.protocolRef}</span>
       </header>
       <h4>{item.title}</h4>

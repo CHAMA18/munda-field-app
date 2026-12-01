@@ -1,5 +1,7 @@
 import type { AnswerValue, Field } from '../types'
+import { pictogramFor } from '../lib/pictograms'
 import { ToggleRow } from './bits'
+import { Icon } from './Icon'
 
 const DANGER_TOGGLES = new Set(['fastBreathing', 'convulsion', 'bloodInStool'])
 
@@ -49,6 +51,7 @@ export function FieldInput({
         <div className="choices">
           {(field.options ?? []).map((option) => {
             const selected = value === option.value
+            const pic = option.tone === 'danger' ? pictogramFor(option.value) : undefined
             return (
               <button
                 type="button"
@@ -60,6 +63,7 @@ export function FieldInput({
                 onClick={() => onChange(option.value)}
               >
                 <span className="choice-dot" />
+                {pic && <Icon name={pic} size={17} className="choice-pic" />}
                 <span>
                   {option.label}
                   {option.help && <em>{option.help}</em>}
@@ -81,6 +85,7 @@ export function FieldInput({
         <div className="flags">
           {(field.options ?? []).map((option) => {
             const on = selected.includes(option.value)
+            const pic = option.tone === 'danger' ? pictogramFor(option.value) : undefined
             return (
               <button
                 type="button"
@@ -94,6 +99,7 @@ export function FieldInput({
                 }
               >
                 <span className="flag-box">{on && <span className="flag-tick" />}</span>
+                {pic && <Icon name={pic} size={17} className="flag-pic" />}
                 <span className="flag-text">
                   {option.label}
                   {option.help && <em>{option.help}</em>}
@@ -123,6 +129,7 @@ export function FieldInput({
         value={typeof value === 'boolean' ? value : undefined}
         onChange={onChange}
         danger={DANGER_TOGGLES.has(field.id)}
+        icon={pictogramFor(field.id)}
       />
     )
   }

@@ -415,5 +415,7 @@ export async function listRoundPushes(
       })
     }
   }
-  return pushes.sort((a, b) => b.at.localeCompare(a.at)).slice(0, limit)
+  // Two pushes in the same millisecond tie on time; the revision number
+  // breaks it deterministically, so the newest write always leads.
+  return pushes.sort((a, b) => b.at.localeCompare(a.at) || b.revision - a.revision).slice(0, limit)
 }
