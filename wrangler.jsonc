@@ -19,8 +19,14 @@
     // Sessions per account per day, counted in D1 (napster_sessions). Leave
     // unset to use the district default of 40.
     "NAPSTER_DAILY_SESSIONS": "40",
-    "NAPSTER_AGENT_ID": "8cceb9e8-3328-460c-a045-79fc074de1d7",
-    "NAPSTER_FIELD_AGENT_ID": "8cceb9e8-3328-460c-a045-79fc074de1d7",
+    // One assistant per audience: Zawadi (admins), Amara (field workers),
+    // Imani (clinic desk). Each has its own companion, face and voice.
+    "NAPSTER_AGENT_ID": "f43206ec-d8e5-4188-845a-5426aca7f467",
+    "NAPSTER_FIELD_AGENT_ID": "4226f706-cb47-4905-b1a1-aa3116bbcbf4",
+    "NAPSTER_CLINIC_AGENT_ID": "67155d90-d337-4319-b58f-3fa24ba0a900",
+    // Video is shared: every role keeps its own chat personality, but all three
+    // meet Munda on video (its face and the sage voice). Empty would instead
+    // follow the role's chat agent.
     "NAPSTER_VIDEO_AGENT_ID": "8cceb9e8-3328-460c-a045-79fc074de1d7"
   }
 }

@@ -26,6 +26,7 @@ const baseEnv: NapsterProxyEnv = {
   MUNDA_ROSTER: JSON.stringify(roster),
   NAPSTER_API_KEY: 'test-key',
   NAPSTER_AGENT_ID: 'agent-chat',
+  NAPSTER_FIELD_AGENT_ID: 'agent-field',
   NAPSTER_VIDEO_AGENT_ID: 'agent-video',
 }
 
@@ -175,7 +176,12 @@ describe('Napster configuration', () => {
   })
 
   test('503 when the agent id is missing even with a key', async () => {
-    const noAgent: NapsterProxyEnv = { ...baseEnv, NAPSTER_AGENT_ID: undefined, NAPSTER_VIDEO_AGENT_ID: undefined }
+    const noAgent: NapsterProxyEnv = {
+      ...baseEnv,
+      NAPSTER_AGENT_ID: undefined,
+      NAPSTER_FIELD_AGENT_ID: undefined,
+      NAPSTER_VIDEO_AGENT_ID: undefined,
+    }
     expect((await post('/api/assistant/video', 'worker', noAgent)).status).toBe(503)
   })
 
@@ -388,15 +394,15 @@ describe('session creation', () => {
     }
   })
 
-  test('the district API advertises video independently and opens it for the matching workspace', async () => {
+  test('video uses the pinned video agent, or the role agent when none is pinned', async () => {
     const district = createApp(verify)
     const authenticated = (who: string) => ({ authorization: `Bearer ${who}` })
     const fieldStatus = await district.request('/api/assistant/status', { headers: authenticated('worker') }, baseEnv)
-    expect(await fieldStatus.json()).toEqual({ configured: false, channels: { chat: false, video: true } })
+    expect(await fieldStatus.json()).toEqual({ configured: true, channels: { chat: true, video: true } })
     const adminStatus = await district.request('/api/admin/assistant/status', { headers: authenticated('admin') }, {
       ...baseEnv, NAPSTER_VIDEO_AGENT_ID: undefined,
     })
-    expect(await adminStatus.json()).toEqual({ configured: true, channels: { chat: true, video: false } })
+    expect(await adminStatus.json()).toEqual({ configured: true, channels: { chat: true, video: true } })
 
     stub((url, init) => {
       expect(url).toEndWith('/agent-video/connections')

@@ -15,7 +15,7 @@ import type { SignInRole } from '../lib/credentials'
 import type { AdminChange, AdminPerson, AdminRecords, AdminRoster, AssistantSessionUsage, RecordSource, StoreActivity } from '../lib/admin'
 import { firestoreAccessToken } from './firestoreAccess'
 import { assistantSession } from '../lib/assistantProfile'
-import { napsterChatAgent, NapsterError, startNapsterSession } from './napster'
+import { napsterChatAgent, napsterVideoAgent, NapsterError, startNapsterSession } from './napster'
 import { hasVerifiedEmail, verifyFirebaseToken, type IdentityVerifier } from './auth'
 import { appCheckRequired, verifyAppCheckToken } from './appcheck'
 import { isAccountCurrent, listAdminAudit, listClinicRoster, listDistrictAccounts, lookupAccount, rosterWritable, saveAdminAccount, setAccountActive, type DistrictAccount } from './rosterStore'
@@ -737,7 +737,7 @@ async function assistant(c: Context<{ Bindings: DistrictEnv }>, verify: Identity
     : c.json({ error: assistantAccessMessage[role] }, 403)
   const key = c.env.NAPSTER_API_KEY?.trim()
   const chatAgent = napsterChatAgent(c.env, role)
-  const videoAgent = c.env.NAPSTER_VIDEO_AGENT_ID?.trim()
+  const videoAgent = napsterVideoAgent(c.env, role)
   if (action === 'status') {
     const denied = account instanceof Response ? account : null
     const chat = !denied && Boolean(key && chatAgent)

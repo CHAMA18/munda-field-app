@@ -344,11 +344,14 @@ their owner until the phone can check again.
 
 The **Munda help** bubble offers text chat and video in all three signed-in
 portals. The admin workspace also has a dedicated **Assistant** tab.
-Set `NAPSTER_API_KEY`, `NAPSTER_AGENT_ID` for district admins, and
-`NAPSTER_FIELD_AGENT_ID` for field workers in the district server environment.
-Clinic chat uses the field agent unless `NAPSTER_CLINIC_AGENT_ID` is set.
-Set `NAPSTER_VIDEO_AGENT_ID` to a published Omniagent with WebRTC enabled to
-offer **Start video** on the web. All three roles use that video agent.
+Set `NAPSTER_API_KEY` plus one published Omniagent per audience:
+`NAPSTER_FIELD_AGENT_ID` for field workers (Amara), `NAPSTER_CLINIC_AGENT_ID`
+for the clinic desk (Imani) and `NAPSTER_AGENT_ID` for district admins (Zawadi).
+Each agent has its own companion, so the three roles meet different names, faces
+and voices; clinic chat falls back to the field agent when its own id is unset.
+**Start video** is one agent for every role: `NAPSTER_VIDEO_AGENT_ID` is pinned
+to the Munda agent, so chat stays per-role while video always shows the same
+face and voice. Leave it unset to have video follow the role's chat agent.
 The agent itself carries the tools, so draft-and-approve only works once they are
 attached to the published agent with `scripts/attach-assistant-tools.ts` (below).
 For local development, use the ignored `.env.local` file and restart Vite.
@@ -356,9 +359,8 @@ The district Worker opens sessions after checking the caller's current D1
 roster entry and Firebase sign-in time. Netlify uses the same Worker and
 session quota for chat and video.
 
-Each ID selects a published Napster Omniagent for that audience. Portals can
-share an agent when its knowledge and tools are appropriate for their roles.
-Only verified accounts with the role for that workspace can start a session.
+Only verified accounts with the role for that workspace can start a session,
+and portals can share an agent when its knowledge and tools suit both.
 The help cards check which channels are configured before offering them.
 When help is unavailable, field workers can open Sync, clinic staff can open
 Team & round, and administrators can open People.

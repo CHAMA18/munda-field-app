@@ -9,7 +9,7 @@ import {
   type RosterEnv,
 } from '../src/server/rosterStore'
 import { assistantSession } from '../src/lib/assistantProfile'
-import { DISTRICT_CLINIC_CHAT_PATH, districtVideoPath, napsterChatAgent, NapsterError, startNapsterSession } from '../src/server/napster'
+import { DISTRICT_CLINIC_CHAT_PATH, districtVideoPath, napsterChatAgent, napsterVideoAgent, NapsterError, startNapsterSession } from '../src/server/napster'
 
 /**
  * A standalone Napster proxy: it holds the project key and exchanges a signed-in
@@ -61,11 +61,12 @@ function allowedOrigin(request: Request, env: NapsterProxyEnv): string | null {
   return [...configured, ...LOCAL_ORIGINS].includes(origin) ? origin : ''
 }
 
-/** The agent behind each channel; video falls back to the chat agent. */
+/** The agent behind each channel, from the one role map both server paths share. */
 function sessionAgents(env: NapsterProxyEnv, account: DistrictAccount) {
-  const chat = napsterChatAgent(env, account.role) ||
-    (account.role === 'worker' ? env.NAPSTER_AGENT_ID?.trim() : undefined)
-  return { chat, video: env.NAPSTER_VIDEO_AGENT_ID?.trim() || chat }
+  return {
+    chat: napsterChatAgent(env, account.role),
+    video: napsterVideoAgent(env, account.role),
+  }
 }
 
 /** Reports a session failure without echoing anything the key touched. */

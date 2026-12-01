@@ -24,6 +24,20 @@ export function napsterChatAgent(env: {
   return role === 'clinic' ? env.NAPSTER_CLINIC_AGENT_ID?.trim() || fieldAgent : fieldAgent
 }
 
+/**
+ * The agent behind a video session: the shared video agent when one is pinned,
+ * otherwise the role's own chat agent. Both the district API and the Worker
+ * read video through here, so the two cannot drift apart.
+ */
+export function napsterVideoAgent(env: {
+  NAPSTER_AGENT_ID?: string
+  NAPSTER_FIELD_AGENT_ID?: string
+  NAPSTER_CLINIC_AGENT_ID?: string
+  NAPSTER_VIDEO_AGENT_ID?: string
+}, role: SignInRole): string | undefined {
+  return env.NAPSTER_VIDEO_AGENT_ID?.trim() || napsterChatAgent(env, role)
+}
+
 /** A failure the caller can report verbatim; the message never carries a key. */
 export class NapsterError extends Error {
   constructor(readonly status: 429 | 502 | 503 | 504, message: string) {
