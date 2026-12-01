@@ -1,0 +1,5 @@
+{
+  "worker": { "email": "worker@munda-demo.test", "password": "DemoWorker!2026" },
+  "clinic": { "email": "clinic@munda-demo.test", "password": "DemoClinic!2026" },
+  "admin": { "email": "admin@munda-demo.test", "password": "DemoAdmin!2026" }
+}

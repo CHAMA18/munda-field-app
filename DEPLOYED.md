@@ -32,6 +32,13 @@ rather than guesswork. Last verified 1 December 2026 at `6c386e8`.
   `storage: d1` field. Its API runs as a Netlify function (`netlify.toml`), not
   through the Worker. It is not the domain and is not the copy of record; if it is
   kept, it needs its own rebuild and it will drift again, so prefer retiring it.
+- **Demo accounts.** The domain is a one-click demo. `worker@`, `clinic@` and
+  `admin@munda-demo.test` are verified users in `munda-bbe80`, roster rows in the
+  district D1 database under clinic `demo-clinic`, and pre-filled on the sign-in
+  pages from `public/demo-accounts.json`. Removing that file turns pre-fill off for
+  every surface at the next deploy; removing the roster rows (or setting them
+  inactive in the admin People page) revokes access. Anyone with the URL can sign
+  in as clinic or admin, so treat this domain as a review environment.
 - **Firebase.** The `munda-bbe80` project holds sign-in identities. Firestore,
   Remote Config and App Check are wired in code but only active once set up in the
   console — see the README section "Enabling the Firebase services".

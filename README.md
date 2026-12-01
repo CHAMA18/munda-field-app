@@ -76,7 +76,29 @@ After the first sign-in a reload asks only for the passcode, which works offline
 session. The district server decides the worker and clinic from the verified token,
 never from the request body.
 
-No account is built into this build. To use a phone:
+### Demo accounts on the hosted site
+
+The deployment at https://munda.thestackone.com is a working demo: three verified
+accounts exist in `munda-bbe80`, are on the district roster as clinic `demo-clinic`,
+and are pre-filled on the sign-in pages from `public/demo-accounts.json`. Anyone with
+the URL can sign in, so it is a review environment, never a place for real patient
+data.
+
+| Portal | Email | Password |
+| --- | --- | --- |
+| Field app | `worker@munda-demo.test` | `DemoWorker!2026` |
+| Clinic desk | `clinic@munda-demo.test` | `DemoClinic!2026` |
+| District admin | `admin@munda-demo.test` | `DemoAdmin!2026` |
+| Unverified (shows the confirmation screen) | `pending@munda-demo.test` | `DemoPending!2026` |
+
+The pre-fill is opt-in per deployment: delete `public/demo-accounts.json` and no form
+is filled at all, which is what a real district deployment should do. The district
+still authorises every token against the roster, so the file only decides what is
+typed into the form.
+
+### Adding a real account
+
+No real account is built into this build. To use a phone:
 
 1. Create the user in the Firebase console for `munda-bbe80` (Authentication →
    Users) and enable the **Email/Password** provider.

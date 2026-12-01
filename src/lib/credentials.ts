@@ -44,6 +44,38 @@ export function getDemoSignIn(role: SignInRole, signal: AbortSignal): Promise<De
 }
 
 /**
+ * A deployed demo: the same three accounts seeded in the district's Firebase
+ * project, shipped as a static file so the hosted sign-in pages can fill them.
+ * A deployment that does not want one-click demo sign-in simply does not ship
+ * `public/demo-accounts.json` — the fetch 404s and the form stays empty.
+ *
+ * Only the demo build's own accounts are named here. Real accounts are never
+ * written to this file, and the district still checks every token against the
+ * roster, so this only decides what the form is pre-filled with.
+ */
+const hostedSignInCache = new Map<SignInRole, Promise<DemoSignIn | null>>()
+
+export function getHostedDemoSignIn(role: SignInRole, signal: AbortSignal): Promise<DemoSignIn | null> {
+  if (signal.aborted) return Promise.resolve(null)
+  let pending = hostedSignInCache.get(role)
+  if (!pending) {
+    pending = (async () => {
+      const response = await fetch('/demo-accounts.json', { cache: 'no-store' })
+      if (!response.ok) return null
+      const accounts = await response.json() as Partial<Record<SignInRole, DemoSignIn>>
+      const account = accounts[role]
+      if (!account || typeof account.email !== 'string' || typeof account.password !== 'string') return null
+      return account
+    })().catch(() => {
+      hostedSignInCache.delete(role)
+      return null
+    })
+    hostedSignInCache.set(role, pending)
+  }
+  return pending
+}
+
+/**
  * Remember this login in the browser's own credential store, so the next visit
  * can fill it with Use Credentials. Nothing is kept by the app: the credential
  * lives behind the browser's store (and its own lock), and this only writes
