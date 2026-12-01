@@ -25,3 +25,6 @@ motion/renders/
 *.p12
 *.mobileprovision
 backup-before-demo-removal.tar.gz
+
+# Local captures (screenshots, screen recordings, voice samples)
+artifacts/
