@@ -1,13 +1,13 @@
 # What is deployed where
 
 A short record of the live surfaces, so a deploy or a rollback starts from facts
-rather than guesswork. Last verified 1 December 2026 at `d5385e2`.
+rather than guesswork. Last verified 1 December 2026 at `6c386e8`.
 
 | Surface | Address | Serves |
 | --- | --- | --- |
 | Web app | https://munda.thestackone.com | The built app: landing, field app, clinic desk, district admin |
 | Vercel alias | https://munda-field-app.vercel.app | The same deployment as the domain |
-| District API | https://munda-napster.chungu424.workers.dev | `/district/v1/api/*`, backed by D1 |
+| District API + app copy | https://munda-napster.chungu424.workers.dev | `/district/v1/api/*` on D1, and the built app at `/`, `/app`, `/clinic`, `/admin` |
 | Netlify (older copy) | https://munda-field-app.netlify.app | The same three portals, from an earlier build |
 | Firebase | project `munda-bbe80` | Auth, optional Firestore mirror, Remote Config, App Check |
 
@@ -19,6 +19,13 @@ rather than guesswork. Last verified 1 December 2026 at `d5385e2`.
   with D1 as the store (`/district/v1/api/health` reports `storage: d1`).
   `vercel.json` rewrites `/api/*` on the web domain to this Worker, so the browser
   only ever talks to one origin.
+- **The Worker also serves the app itself.** `wrangler.jsonc` mounts `./dist` as
+  static assets, so the Worker origin is a full second copy of the portals, not
+  just the API. It redirects the `.html` paths to clean URLs (`/app.html` → `/app`).
+  It is deployed separately from Vercel, so a push alone does not update it: it
+  needs `npx wrangler deploy` after a build. It was brought to this build on
+  1 December 2026 (version `9f38d163`) and now serves the same asset hashes as the
+  domain.
 - **Netlify — a second, older copy.** `munda-field-app.netlify.app` is live and
   serves all three portals, but from an earlier build: its asset hashes do not
   match the Vercel deployment, and its `/api/health` answers without the
