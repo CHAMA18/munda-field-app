@@ -330,21 +330,24 @@ h2 {
 /* ---------------- the two rails ---------------- */
 
 .clinic-sidebar {
-  border-radius: var(--r-lg);
-  border: 1px solid var(--line);
-  background: var(--surface-raised);
-  box-shadow: var(--inset-hi), var(--elev-2);
-  padding: 16px 12px;
+  /* A rail, not a card: same flush format as the other two portals. */
+  border-radius: 0;
+  border-right: 1px solid var(--line);
+  background: var(--paper-deep);
+  box-shadow: var(--shadow-rail);
+  padding: 28px 18px 17px;
 }
 
 .clinic-sidebar-label {
-  margin-left: 12px;
+  padding-left: 8px;
   letter-spacing: 0.14em;
 }
 
 .clinic-sidebar-link {
-  min-height: 38px;
-  border-radius: var(--r-sm);
+  gap: 12px;
+  min-height: 44px;
+  padding: 12px;
+  border-radius: 10px;
   font-size: 12px;
   transition:
     background var(--fast) var(--ease-out),

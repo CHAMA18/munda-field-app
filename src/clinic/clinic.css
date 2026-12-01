@@ -220,13 +220,16 @@
   }
 
   [data-device='web'] .clinic-sidebar {
+    /* Same format as the field and admin rails: a flush rail with an
+       edge and elevation, not a floating card in the page. */
     position: sticky;
     top: 76px;
+    height: calc(100dvh - 76px);
     display: block;
-    padding: 14px 10px;
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    background: var(--card);
+    padding: 28px 18px 17px;
+    border-right: 1px solid var(--line);
+    border-radius: 0;
+    background: var(--paper-deep);
     box-shadow: var(--shadow-rail);
   }
 
