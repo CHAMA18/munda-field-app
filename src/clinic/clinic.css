@@ -211,20 +211,23 @@
    breakpoint still decides which layout a handheld gets. */
 @media (min-width: 780px) {
   [data-device='web'] .clinic-body {
+    /* No container padding: the rail owns the left edge, so any inset here
+       would float it off the corner of the screen. */
     grid-template-columns: 208px minmax(0, 1fr);
-    gap: 12px;
-    max-width: 1240px;
-    margin: 0 auto;
-    padding: 20px 20px 0;
+    gap: 0;
+    max-width: none;
+    margin: 0;
+    padding: 0;
     align-items: start;
   }
 
   [data-device='web'] .clinic-sidebar {
-    /* Same format as the field and admin rails: a flush rail with an
-       edge and elevation, not a floating card in the page. */
+    /* A rail in the corner, like the field and admin sidebars: flush to the
+       left edge, right under the topbar, and down to the bottom of the
+       screen, with its edge and elevation carrying the separation. */
     position: sticky;
-    top: 76px;
-    height: calc(100dvh - 76px);
+    top: var(--appbar-h);
+    height: calc(100dvh - var(--appbar-h));
     display: block;
     padding: 28px 18px 17px;
     border-right: 1px solid var(--line);
@@ -239,9 +242,10 @@
   }
 
   [data-device='web'] .clinic-main {
+    /* The rail sits flush now, so the queue keeps its own breathing room. */
     max-width: none;
     margin: 0;
-    padding: 8px 0 calc(76px + env(safe-area-inset-bottom));
+    padding: 20px 24px calc(76px + env(safe-area-inset-bottom));
   }
 }
 

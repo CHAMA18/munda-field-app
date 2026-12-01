@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { provision, signIn, stubFirebase } from './support/field-sign-in'
+import { signInDesk, stubDeskFirebase } from './support/desk-sign-in'
 
 /**
  * The phone/web contract, in a real browser.
@@ -35,6 +36,41 @@ test.describe('desk window at 1280px', () => {
     await expect(page.locator('nav.side-nav')).toBeVisible({ timeout: 30_000 })
     await expect(page.locator('.tabbar')).toBeHidden()
     await expect(page.locator('.hdr-menu')).toBeHidden()
+  })
+
+  /**
+   * The rails live in the corner of the screen, not floating in the page: flush
+   * to the left edge, running to the bottom. The clinic rail once sat inset by
+   * the layout's own padding, a card adrift below the topbar.
+   */
+  test('the clinic rail is flush to the corner, under the topbar', async ({ context, page }) => {
+    await stubDeskFirebase(context, {
+      token: 'e2e-clinic-token',
+      email: 'desk@chikwanda.munda.health',
+      name: 'Sister Rudo',
+      uid: 'e2e-clinic-desk',
+    })
+    await page.goto('/clinic.html')
+    await signInDesk(page, 'desk@chikwanda.munda.health', 'Clinic email')
+
+    const rail = page.locator('.clinic-sidebar')
+    await expect(rail).toBeVisible({ timeout: 30_000 })
+
+    const geometry = await page.evaluate(() => {
+      const railBox = (document.querySelector('.clinic-sidebar') as HTMLElement).getBoundingClientRect()
+      const topbar = (document.querySelector('.clinic-top') as HTMLElement).getBoundingClientRect()
+      return {
+        x: Math.round(railBox.x),
+        top: Math.round(railBox.y),
+        bottom: Math.round(railBox.bottom),
+        topbarBottom: Math.round(topbar.bottom),
+        viewportHeight: window.innerHeight,
+      }
+    })
+
+    expect(geometry.x, 'the rail touches the left edge').toBe(0)
+    expect(geometry.top, 'the rail starts directly under the topbar').toBe(geometry.topbarBottom)
+    expect(geometry.bottom, 'the rail runs to the bottom of the screen').toBe(geometry.viewportHeight)
   })
 })
 
