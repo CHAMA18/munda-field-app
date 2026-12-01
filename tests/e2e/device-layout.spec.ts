@@ -39,11 +39,12 @@ test.describe('desk window at 1280px', () => {
   })
 
   /**
-   * The rails live in the corner of the screen, not floating in the page: flush
-   * to the left edge, running to the bottom. The clinic rail once sat inset by
-   * the layout's own padding, a card adrift below the topbar.
+   * The rails live in the corner of the screen, not floating in the page, and
+   * all three run the full height of the window: flush to the left edge, from
+   * the very top to the bottom, with the topbar beside the rail rather than
+   * across it. The clinic rail once floated below its topbar.
    */
-  test('the clinic rail is flush to the corner, under the topbar', async ({ context, page }) => {
+  test('the clinic rail is flush to the corner, full height, with the topbar beside it', async ({ context, page }) => {
     await stubDeskFirebase(context, {
       token: 'e2e-clinic-token',
       email: 'desk@chikwanda.munda.health',
@@ -59,18 +60,26 @@ test.describe('desk window at 1280px', () => {
     const geometry = await page.evaluate(() => {
       const railBox = (document.querySelector('.clinic-sidebar') as HTMLElement).getBoundingClientRect()
       const topbar = (document.querySelector('.clinic-top') as HTMLElement).getBoundingClientRect()
+      const box = (selector: string) => (document.querySelector(selector) as HTMLElement).getBoundingClientRect()
       return {
         x: Math.round(railBox.x),
         top: Math.round(railBox.y),
         bottom: Math.round(railBox.bottom),
+        width: Math.round(railBox.width),
+        topbarRight: Math.round(topbar.right),
         topbarBottom: Math.round(topbar.bottom),
+        mainLeft: Math.round(box('.clinic-main').left),
+        viewportWidth: window.innerWidth,
         viewportHeight: window.innerHeight,
       }
     })
 
     expect(geometry.x, 'the rail touches the left edge').toBe(0)
-    expect(geometry.top, 'the rail starts directly under the topbar').toBe(geometry.topbarBottom)
+    expect(geometry.top, 'the rail starts at the top of the window').toBe(0)
     expect(geometry.bottom, 'the rail runs to the bottom of the screen').toBe(geometry.viewportHeight)
+    expect(geometry.topbarBottom, 'the topbar is one bar tall').toBe(64)
+    expect(geometry.mainLeft, 'the queue starts beside the rail').toBe(geometry.width)
+    expect(geometry.topbarRight, 'the topbar spans only the queue, not the rail').toBe(geometry.viewportWidth)
   })
 })
 

@@ -210,24 +210,37 @@
 /* The rail is desk chrome, so it keys off data-device: the clinic's own phone
    breakpoint still decides which layout a handheld gets. */
 @media (min-width: 780px) {
-  [data-device='web'] .clinic-body {
-    /* No container padding: the rail owns the left edge, so any inset here
-       would float it off the corner of the screen. */
+  /* The desk is one shell, like the field and admin ones: the rail owns the
+     left edge for the whole height of the window, and the topbar spans only
+     the queue beside it. `.clinic-body` dissolves so the rail and the main
+     column are placed by this grid. */
+  [data-device='web'] .clinic {
+    display: grid;
     grid-template-columns: 208px minmax(0, 1fr);
-    gap: 0;
-    max-width: none;
-    margin: 0;
-    padding: 0;
-    align-items: start;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+
+  [data-device='web'] .clinic-body {
+    display: contents;
+  }
+
+  [data-device='web'] .clinic-top {
+    grid-column: 2;
+    grid-row: 1;
+    /* The bar starts beside the rail, so it insets from the queue, not the
+       window — and by the same amount the queue's own content does. */
+    padding-inline: 24px;
   }
 
   [data-device='web'] .clinic-sidebar {
-    /* A rail in the corner, like the field and admin sidebars: flush to the
-       left edge, right under the topbar, and down to the bottom of the
-       screen, with its edge and elevation carrying the separation. */
+    /* A rail in the corner, matching the other two portals: flush to the left
+       edge, the full height of the window from its very top, with its edge and
+       elevation carrying the separation. */
+    grid-column: 1;
+    grid-row: 1 / -1;
     position: sticky;
-    top: var(--appbar-h);
-    height: calc(100dvh - var(--appbar-h));
+    top: 0;
+    height: 100dvh;
     display: block;
     padding: 28px 18px 17px;
     border-right: 1px solid var(--line);
@@ -242,7 +255,10 @@
   }
 
   [data-device='web'] .clinic-main {
-    /* The rail sits flush now, so the queue keeps its own breathing room. */
+    /* The rail sits flush and the bar sits beside it, so the queue keeps its
+       own breathing room inside its column. */
+    grid-column: 2;
+    grid-row: 2;
     max-width: none;
     margin: 0;
     padding: 20px 24px calc(76px + env(safe-area-inset-bottom));
