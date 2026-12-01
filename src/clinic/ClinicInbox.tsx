@@ -610,6 +610,9 @@ function ClinicBoard({ user, onSignOut, onLock, onDenied, theme, onTheme, langua
           referrals={referrals.length}
           escalations={escalations.length}
           language={language}
+          theme={theme}
+          onTheme={onTheme}
+          onSignOut={onSignOut}
         />
 
         <main className="clinic-main">
