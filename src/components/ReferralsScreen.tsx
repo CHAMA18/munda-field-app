@@ -1,6 +1,11 @@
 import { useApp, useCounts } from '../store'
+import { REFERRAL_OUTCOMES } from '../lib/clinic'
 import { clock, relative } from '../lib/time'
 import { Icon } from './Icon'
+
+const REFERRAL_OUTCOME_LABEL = Object.fromEntries(
+  REFERRAL_OUTCOMES.map((row) => [row.code, row.label]),
+) as Record<string, string>
 
 const REFERRAL_CHIP = {
   queued: 'warn',
@@ -118,6 +123,10 @@ export function ReferralsScreen({ onOpenSync }: { onOpenSync: () => void }) {
                       {referral.progress.ackNote && <p>{referral.progress.ackNote}</p>}
                     </li>}
                     {referral.progress.arrivedAt && <li>Marked arrived {relative(referral.progress.arrivedAt)}</li>}
+                    {referral.progress.outcome && <li>
+                      Outcome: {REFERRAL_OUTCOME_LABEL[referral.progress.outcome]}
+                      {referral.progress.outcomeNote && <p>{referral.progress.outcomeNote}</p>}
+                    </li>}
                   </ol>
                 )}
                 {referral.status === 'rejected' && (

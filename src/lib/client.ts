@@ -7,6 +7,16 @@ export class DistrictRequestError extends Error {
 }
 
 /**
+ * The district refused the token itself, not the request: only a fresh
+ * sign-in helps. Telling this apart from a dropped connection is what stops
+ * the field app from promising "queued — it will go when you reach signal"
+ * for work that needs a new session first. (The clinic desk's
+ * `isSessionExpired` in `../lib/clinic` is the same test for its own error.)
+ */
+export const isSessionExpired = (cause: unknown): boolean =>
+  cause instanceof DistrictRequestError && cause.status === 401
+
+/**
  * All district calls go through here so there is one place that knows what
  * "no signal" looks like. The store follows the device's own connection state,
  * and a failed fetch is treated exactly like a missing one.

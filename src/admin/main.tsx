@@ -4,6 +4,7 @@ import '../fonts.css'
 import '../theme.css'
 import '../auth.css'
 import './admin.css'
+import '../design.css'
 import { AdminApp } from './AdminApp'
 import { ADMIN_PHONE_MAX_WIDTH, initDeviceKind } from '../lib/device'
 

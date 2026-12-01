@@ -9,16 +9,18 @@ import type {
   SyncVisitPayload,
 } from '../lib/api'
 import type { SyncItemKind, SyncReceiptRow } from './store'
-import type { ClinicActionName, ClinicItemKind, ClinicQueue } from '../lib/clinic'
+import type { ClinicActionName, ClinicItemKind, ClinicQueue, ReferralOutcome } from '../lib/clinic'
 import { ASSISTANT_PATHS } from '../lib/assistant'
 import type { SignInRole } from '../lib/credentials'
 import type { AdminChange, AdminPerson, AdminRecords, AdminRoster, AssistantSessionUsage, RecordSource, StoreActivity } from '../lib/admin'
 import { firestoreAccessToken } from './firestoreAccess'
 import { assistantSession } from '../lib/assistantProfile'
+import { executeAssistantTool } from './assistantTools'
+import { decideProposal, listProposals, readProposal, readToolCall, rememberToolCall } from './assistantStore'
 import { napsterChatAgent, napsterVideoAgent, NapsterError, startNapsterSession } from './napster'
 import { hasVerifiedEmail, verifyFirebaseToken, type IdentityVerifier } from './auth'
 import { appCheckRequired, verifyAppCheckToken } from './appcheck'
-import { isAccountCurrent, listAdminAudit, listClinicRoster, listDistrictAccounts, lookupAccount, rosterWritable, saveAdminAccount, setAccountActive, type DistrictAccount } from './rosterStore'
+import { clinicIdFrom, isAccountCurrent, listAdminAudit, listClinicRoster, listDirectoryClinics, listDistrictAccounts, lookupAccount, rosterWritable, saveAdminAccount, saveClinic, setAccountActive, type DistrictAccount } from './rosterStore'
 import { sessionUsageToday } from './sessionQuota'
 import { canReviewPacks, isReviewablePack, listPackReviews, setPackReview } from './languageStore'
 import { validateRound } from '../lib/round'
@@ -44,11 +46,14 @@ import {
   readDistrictActivity,
   findSyncReceipts,
   listClinicQueue,
+  listDeviceWipes,
   listFieldProgress,
   persistSync,
   pruneDistrict,
+  readDeviceWipe,
   recordClinicAction,
   rememberSyncReceipts,
+  setDeviceWipe,
   type DistrictEnv,
 } from './store'
 
@@ -194,6 +199,15 @@ async function handleSync(c: Context<{ Bindings: DistrictEnv }>, verify: Identit
   if (access instanceof Response) return access
   const { account } = access
   if (account.role !== 'worker') return c.json({ error: 'Only a field worker account can sync visits' }, 403)
+
+  // A device reported lost refuses to sync until the clinic clears the flag:
+  // its records are already being erased by the device itself, and nothing
+  // new leaves it in the meantime. (The field app also checks the wipe flag
+  // before scheduling and erases itself; this is the belt and braces.)
+  const wipe = await readDeviceWipe(c.env, account.clinicId, account.workerId)
+  if (wipe?.wipePending) {
+    return c.json({ error: 'This device has been marked for erasure — contact the clinic' }, 403)
+  }
 
   let body: unknown
   try {
@@ -503,9 +517,11 @@ async function handleSync(c: Context<{ Bindings: DistrictEnv }>, verify: Identit
 /* ------------------------------------------------------------------ */
 
 const ALLOWED: Record<ClinicItemKind, ClinicActionName[]> = {
-  referral: ['claim', 'acknowledge', 'arrive'],
+  referral: ['claim', 'acknowledge', 'arrive', 'outcome'],
   escalation: ['claim', 'assign', 'answer'],
 }
+
+const REFERRAL_OUTCOME_CODES = new Set(['seen', 'treated', 'referred_on', 'other'])
 
 type ClinicAccount = Extract<DistrictAccount, { role: 'clinic' }>
 
@@ -610,9 +626,17 @@ async function inboxAction(
   }
 
   // Only the note is taken from the body; who did it comes from the token.
-  const body = (await c.req.json().catch(() => ({}))) as { note?: unknown; reviewerEmail?: unknown } | null
+  const body = (await c.req.json().catch(() => ({}))) as { note?: unknown; reviewerEmail?: unknown; outcome?: unknown } | null
   const nurse = account.name
-  const note = typeof body?.note === 'string' ? body.note.trim().slice(0, 600) : ''
+  let note = typeof body?.note === 'string' ? body.note.trim().slice(0, 600) : ''
+  if (action === 'outcome') {
+    // The outcome code and its note travel together, as JSON in the note —
+    // the same way `assign` carries its reviewer.
+    if (typeof body?.outcome !== 'string' || !REFERRAL_OUTCOME_CODES.has(body.outcome)) {
+      return c.json({ error: 'Choose what happened after arrival' }, 400)
+    }
+    note = JSON.stringify({ outcome: body.outcome, note })
+  }
   let reviewer
   if (action === 'assign' || (kind === 'escalation' && action === 'claim')) {
     const email = action === 'claim' ? account.email
@@ -633,7 +657,7 @@ async function inboxAction(
     const token = firestoreMode(c.env) === 'only'
       ? await firestoreAccessToken(c.env.FIRESTORE_SERVICE_ACCOUNT)
       : undefined
-    const outcome = await recordClinicAction(c.env, account.clinicId, { kind, id, action, nurse, note, actorEmail: account.email, reviewer }, token)
+    const outcome = await recordClinicAction(c.env, account.clinicId, { kind, id, action, nurse, note, actorEmail: account.email, reviewer, ...(action === 'outcome' ? { outcome: (JSON.parse(note) as { outcome: string }).outcome as ReferralOutcome } : {}) }, token)
     if (!outcome.ok) return c.json({ error: outcome.error }, outcome.status)
   } catch (error) {
     if (!(error instanceof FirestoreError)) throw error
@@ -649,6 +673,9 @@ async function clinicTeam(c: Context<{ Bindings: DistrictEnv }>, verify: Identit
   if (account instanceof Response) return account
 
   const roster = await listClinicRoster(c.env, account.clinicId)
+  const wipes = new Map(
+    (await listDeviceWipes(c.env, account.clinicId)).map((row) => [row.workerId, row.wipePending]),
+  )
   return c.json({
     clinicId: account.clinicId,
     clinicName: account.clinicName,
@@ -661,6 +688,7 @@ async function clinicTeam(c: Context<{ Bindings: DistrictEnv }>, verify: Identit
       workerId: row.role === 'worker' ? row.workerId : null,
       active: row.active,
       revokedBefore: row.revokedBefore,
+      wipePending: row.role === 'worker' ? (wipes.get(row.workerId ?? '') ?? false) : false,
     })),
   })
 }
@@ -696,6 +724,56 @@ async function clinicTeamMember(c: Context<{ Bindings: DistrictEnv }>, verify: I
       revokedBefore: outcome.account.revokedBefore,
     },
   })
+}
+
+/**
+ * The lost-device half of revocation. Switching the account off already stops
+ * the login; this marks that worker's phone for erasure at its next contact.
+ * Cancelling clears the flag before the device ever sees it.
+ */
+async function clinicDeviceWipe(c: Context<{ Bindings: DistrictEnv }>, verify: IdentityVerifier) {
+  const account = await clinicStaff(c, verify)
+  if (account instanceof Response) return account
+
+  const workerId = c.req.param('workerId') ?? ''
+  const roster = await listClinicRoster(c.env, account.clinicId)
+  if (!roster.some((row) => row.role === 'worker' && row.workerId === workerId)) {
+    return c.json({ error: 'That worker is not in this clinic' }, 404)
+  }
+
+  const body = (await c.req.json().catch(() => ({}))) as { wipe?: unknown }
+  if (typeof body.wipe !== 'boolean') {
+    return c.json({ error: 'Say whether the device should be wiped' }, 400)
+  }
+
+  const flag = await setDeviceWipe(c.env, account.clinicId, workerId, body.wipe)
+  return c.json({ ok: true, workerId, wipePending: flag.wipePending })
+}
+
+/** What the field device asks before it does anything else with signal. */
+async function deviceWipeStatus(c: Context<{ Bindings: DistrictEnv }>, verify: IdentityVerifier) {
+  const access = await districtAccess(c, verify)
+  if (access instanceof Response) return access
+  if (access.account.role !== 'worker') {
+    return c.json({ error: 'Only a field worker account can check its device' }, 403)
+  }
+  const flag = await readDeviceWipe(c.env, access.account.clinicId, access.account.workerId)
+  return c.json({ wipePending: flag?.wipePending ?? false })
+}
+
+/**
+ * The device has seen the flag and is about to erase itself, so it says so
+ * first: clearing the flag from here stops the next (new) device it signs in
+ * on from being wiped in its turn. Best-effort from the device's side.
+ */
+async function deviceWipeAck(c: Context<{ Bindings: DistrictEnv }>, verify: IdentityVerifier) {
+  const access = await districtAccess(c, verify)
+  if (access instanceof Response) return access
+  if (access.account.role !== 'worker') {
+    return c.json({ error: 'Only a field worker account can acknowledge a wipe' }, 403)
+  }
+  await setDeviceWipe(c.env, access.account.clinicId, access.account.workerId, false)
+  return c.json({ ok: true })
 }
 
 async function districtAdmin(c: Context<{ Bindings: DistrictEnv }>, verify: IdentityVerifier) {
@@ -778,9 +856,15 @@ async function adminRoster(c: Context<{ Bindings: DistrictEnv }>, verify: Identi
   if (account instanceof Response) return account
   try {
     const accounts = await listDistrictAccounts(c.env)
-    const clinics = account.clinicIds.map((id) => {
+    // The administrator's own clinics plus the ones they opened by hand. Nothing
+    // outside that scope is listed, so the district stays inside its roster.
+    const directory = (await listDirectoryClinics(c.env))
+      .filter((clinic) => account.clinicIds.includes(clinic.id) || clinic.createdBy === account.email)
+    const ids = [...new Set([...account.clinicIds, ...directory.map((clinic) => clinic.id)])]
+    const clinics = ids.map((id) => {
       const people = accounts.flatMap((entry) => entry.role !== 'admin' && entry.clinicId === id ? [adminPerson(entry)] : [])
-      return { id, name: people[0]?.clinicName ?? id, people }
+      const name = directory.find((clinic) => clinic.id === id)?.name ?? people[0]?.clinicName ?? id
+      return { id, name, people }
     })
     const roster: AdminRoster = {
       administrator: { email: account.email, name: account.name },
@@ -944,6 +1028,150 @@ async function setLanguageReview(c: Context<{ Bindings: DistrictEnv }>, verify: 
     return c.json({ reviewed: await listPackReviews(c.env) })
   } catch {
     return c.json({ error: 'The review could not be saved. Try again.' }, 503)
+  }
+}
+
+/** Opens a clinic before it has staff, so the directory is the district's own. */
+/**
+ * One tool call, run against the caller's own roster row.
+ *
+ * The browser still answers tool calls today (`src/lib/assistantTools.ts`); this
+ * route exists so a read can also be answered by the district, which is where a
+ * write will have to run. It answers with `result` as a string because
+ * `send_function_output` sends an object to the model as `{}`.
+ */
+async function assistantTool(c: Context<{ Bindings: DistrictEnv }>, verify: IdentityVerifier) {
+  c.header('cache-control', 'no-store')
+  const access = await districtAccess(c, verify)
+  if (access instanceof Response) return access
+  const body = await c.req.json().catch(() => null) as
+    { callId?: unknown; turnId?: unknown; arguments?: unknown } | null
+  if (body?.callId !== undefined && typeof body.callId !== 'string') {
+    return c.json({ error: 'The call id must be a string' }, 400)
+  }
+  if (body?.turnId !== undefined && typeof body.turnId !== 'string') {
+    return c.json({ error: 'The turn id must be a string' }, 400)
+  }
+  const callId = typeof body?.callId === 'string' ? body.callId.trim() : ''
+  const turnId = typeof body?.turnId === 'string' ? body.turnId.trim() : ''
+  const name = c.req.param('name') ?? ''
+  const args = body?.arguments && typeof body.arguments === 'object' && !Array.isArray(body.arguments)
+    ? body.arguments as Record<string, unknown>
+    : {}
+
+  // A repeated call id is the same call — a reconnect or a double tap — so the
+  // district answers with what it already decided instead of proposing twice.
+  if (callId) {
+    const seen = await readToolCall(c.env, callId)
+    if (seen) {
+      if (seen.accountEmail !== access.account.email) {
+        return c.json({ error: 'That call id belongs to another account' }, 409)
+      }
+      return c.json({ ok: true, result: seen.result, ...(seen.proposalId ? { proposalId: seen.proposalId } : {}), replay: true })
+    }
+  }
+
+  const outcome = await executeAssistantTool(name, {
+    env: c.env,
+    account: access.account,
+    callId,
+    turnId,
+    arguments: args,
+  })
+  if (callId && outcome.body.ok && outcome.body.proposalId) {
+    await rememberToolCall(c.env, {
+      callId,
+      accountEmail: access.account.email,
+      tool: name,
+      result: outcome.body.result,
+      proposalId: outcome.body.proposalId,
+      at: new Date().toISOString(),
+    }).catch(() => {})
+  }
+  return c.json(outcome.body, outcome.status as 200 | 400 | 403 | 404 | 409 | 429 | 501 | 503)
+}
+
+/** The proposals this desk has not decided yet. */
+async function clinicProposals(c: Context<{ Bindings: DistrictEnv }>, verify: IdentityVerifier) {
+  const account = await clinicStaff(c, verify)
+  if (account instanceof Response) return account
+  return c.json({ clinicId: account.clinicId, proposals: await listProposals(c.env, account.clinicId) })
+}
+
+/**
+ * A person decides. Approving runs the desk's own acknowledge path, so the
+ * record, the ordering rules and the audit row are exactly the ones the button
+ * would have produced.
+ */
+async function clinicProposalDecision(
+  c: Context<{ Bindings: DistrictEnv }>,
+  verify: IdentityVerifier,
+  decision: 'approve' | 'reject',
+) {
+  c.header('cache-control', 'no-store')
+  const account = await clinicStaff(c, verify)
+  if (account instanceof Response) return account
+  const proposal = await readProposal(c.env, c.req.param('id') ?? '')
+  if (!proposal || proposal.clinicId !== account.clinicId) {
+    return c.json({ error: 'That proposal is not in this clinic.' }, 404)
+  }
+  if (proposal.status !== 'proposed') {
+    return c.json({ error: 'That proposal was already decided.' }, 409)
+  }
+
+  if (decision === 'reject') {
+    const rejected = await decideProposal(c.env, proposal.id, { status: 'rejected', decidedBy: account.email })
+    if (!rejected) return c.json({ error: 'That proposal was already decided.' }, 409)
+    return c.json({ ok: true, proposal: rejected })
+  }
+
+  const outcome = await recordClinicAction(c.env, account.clinicId, {
+    kind: 'referral',
+    id: proposal.targetId,
+    action: 'acknowledge',
+    nurse: account.name,
+    note: proposal.note,
+    actorEmail: account.email,
+  })
+  if (!outcome.ok) {
+    // The queue moved under the proposal; record why so the card cannot linger.
+    await decideProposal(c.env, proposal.id, {
+      status: 'failed',
+      decidedBy: account.email,
+      error: outcome.error,
+    }).catch(() => {})
+    return c.json({ error: outcome.error }, outcome.status)
+  }
+  const applied = await decideProposal(c.env, proposal.id, { status: 'applied', decidedBy: account.email })
+  return c.json({ ok: true, proposal: applied ?? { ...proposal, status: 'applied' } })
+}
+
+/** Opens a clinic before it has staff, so the directory is the district's own. */
+async function adminClinic(c: Context<{ Bindings: DistrictEnv }>, verify: IdentityVerifier) {
+  c.header('cache-control', 'no-store')
+  const account = await districtAdmin(c, verify)
+  if (account instanceof Response) return account
+  const body = await c.req.json().catch(() => null) as { name?: unknown; id?: unknown; district?: unknown } | null
+  if (!body || typeof body.name !== 'string' || !body.name.trim()) {
+    return c.json({ error: 'Give the clinic a name' }, 400)
+  }
+  const id = (typeof body.id === 'string' && body.id.trim() ? body.id : clinicIdFrom(body.name)).trim()
+  try {
+    const taken = new Set([
+      ...account.clinicIds,
+      ...(await listDistrictAccounts(c.env)).flatMap((entry) => (entry.role === 'admin' ? entry.clinicIds : [entry.clinicId])),
+    ])
+    if (taken.has(id)) return c.json({ error: 'A clinic with that id already exists' }, 409)
+    const result = await saveClinic(c.env, {
+      id,
+      name: body.name,
+      createdBy: account.email,
+      district: typeof body.district === 'string' ? body.district : undefined,
+    })
+    if (!result.ok) return c.json({ error: result.error }, result.status)
+    return c.json({ clinic: result.clinic })
+  } catch {
+    return c.json({ error: 'The clinic could not be saved. Try again.' }, 503)
   }
 }
 
@@ -1301,6 +1529,9 @@ export function registerClinicRoutes(
   instance.get('/api/clinic/queue', (c) => clinicQueue(c, verify))
   instance.get('/api/clinic/team', (c) => clinicTeam(c, verify))
   instance.post('/api/clinic/team', (c) => clinicTeamMember(c, verify))
+  instance.post('/api/clinic/devices/:workerId/wipe', (c) => clinicDeviceWipe(c, verify))
+  instance.get('/api/device/wipe', (c) => deviceWipeStatus(c, verify))
+  instance.post('/api/device/wipe-ack', (c) => deviceWipeAck(c, verify))
   instance.get('/api/clinic/round', (c) => clinicRound(c, verify))
   instance.put('/api/clinic/round', (c) => saveClinicRound(c, verify))
   instance.get('/api/clinic/round/history', (c) => clinicRoundHistory(c, verify))
@@ -1319,6 +1550,9 @@ export function registerClinicRoutes(
   )
   instance.post('/api/clinic/referrals/:id/arrive', (c) =>
     inboxAction(c, verify, 'referral', 'arrive'),
+  )
+  instance.post('/api/clinic/referrals/:id/outcome', (c) =>
+    inboxAction(c, verify, 'referral', 'outcome'),
   )
   instance.post('/api/clinic/escalations/:id/claim', (c) =>
     inboxAction(c, verify, 'escalation', 'claim'),
@@ -1363,6 +1597,7 @@ export function createApp(verify: IdentityVerifier = verifyFirebaseToken, assist
   instance.get('/api/admin/records', (c) => adminRecords(c, verify))
   instance.post('/api/admin/access', (c) => adminAccess(c, verify))
   instance.post('/api/admin/accounts', (c) => adminAccounts(c, verify))
+  instance.post('/api/admin/clinics', (c) => adminClinic(c, verify))
   instance.get('/api/admin/audit', (c) => adminAudit(c, verify))
   for (const role of Object.keys(ASSISTANT_PATHS) as SignInRole[]) {
     const path = ASSISTANT_PATHS[role]
@@ -1371,6 +1606,10 @@ export function createApp(verify: IdentityVerifier = verifyFirebaseToken, assist
     instance.post(`${path}/video`, (c) => assistant(c, verify, role, 'video', assistantProxy))
   }
   instance.get('/api/admin/assistant/sessions', (c) => adminAssistantSessions(c, verify))
+  instance.post('/api/assistant/tools/:name', (c) => assistantTool(c, verify))
+  instance.get('/api/clinic/assistant/proposals', (c) => clinicProposals(c, verify))
+  instance.post('/api/clinic/assistant/proposals/:id/approve', (c) => clinicProposalDecision(c, verify, 'approve'))
+  instance.post('/api/clinic/assistant/proposals/:id/reject', (c) => clinicProposalDecision(c, verify, 'reject'))
   instance.get('/api/languages/reviewed', (c) => reviewedPacks(c))
   instance.get('/api/admin/languages', (c) => adminLanguageReview(c, verify))
   instance.post('/api/admin/languages', (c) => setLanguageReview(c, verify))

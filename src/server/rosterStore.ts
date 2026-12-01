@@ -68,6 +68,15 @@ const schema = [
     clinic_ids TEXT NOT NULL
   )`,
   'CREATE INDEX IF NOT EXISTS roster_history_email ON roster_history(email, id DESC)',
+  // Clinics a district opened itself, so a clinic can exist before its first
+  // account. Roster clinics stay the source of truth for their own name.
+  `CREATE TABLE IF NOT EXISTS clinic_directory (
+    clinic_id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    district TEXT,
+    created_by TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+  )`,
 ]
 
 const schemaReady = new WeakMap<D1Database, Promise<void>>()
@@ -98,6 +107,71 @@ const memoryOverrides = new Map<string, AccountState>()
 const memoryAccounts = new Map<string, DistrictAccount>()
 let memoryRevision = 0
 const memoryKey = (clinicId: string, email: string) => JSON.stringify([clinicId, email])
+
+export interface DirectoryClinic {
+  id: string
+  name: string
+  district?: string
+  /** The administrator who opened it, so it stays inside their district. */
+  createdBy: string
+}
+
+/** Clinics the district added on top of the roster. */
+const memoryClinics = new Map<string, DirectoryClinic>()
+
+export async function listDirectoryClinics(env: RosterEnv | undefined): Promise<DirectoryClinic[]> {
+  const found = new Map<string, DirectoryClinic>(memoryClinics)
+  const db = env?.DB
+  if (db) {
+    await ensureSchema(db)
+    for (const row of await rows(db.prepare('SELECT clinic_id, name, district, created_by FROM clinic_directory'))) {
+      const id = String(row.clinic_id)
+      found.set(id, {
+        id,
+        name: String(row.name),
+        createdBy: String(row.created_by ?? ''),
+        ...(typeof row.district === 'string' && row.district ? { district: row.district } : {}),
+      })
+    }
+  }
+  return [...found.values()].sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/** Clinic ids are the lowercase slugs the roster already uses. */
+export function clinicIdFrom(name: string): string {
+  return name.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48)
+}
+
+export async function saveClinic(
+  env: RosterEnv | undefined,
+  input: { id: string; name: string; district?: string; createdBy: string },
+): Promise<{ ok: true; clinic: DirectoryClinic } | Failure> {
+  if (!rosterWritable(env)) {
+    return { ok: false, error: 'This deployment manages clinics through its configured roster', status: 403 }
+  }
+  const name = input.name.trim()
+  if (name.length < 2 || name.length > 80) {
+    return { ok: false, error: 'Give the clinic a name between two and eighty characters', status: 400 }
+  }
+  const id = input.id.trim() || clinicIdFrom(name)
+  if (!/^[a-z0-9][a-z0-9-]{1,47}$/.test(id)) {
+    return { ok: false, error: 'A clinic id uses lowercase letters, numbers and dashes', status: 400 }
+  }
+  if ((await listDirectoryClinics(env)).some((clinic) => clinic.id === id)) {
+    return { ok: false, error: 'A clinic with that id already exists', status: 409 }
+  }
+  const district = input.district?.trim()
+  const clinic: DirectoryClinic = { id, name, createdBy: input.createdBy, ...(district ? { district } : {}) }
+  const db = env?.DB
+  if (db) {
+    await ensureSchema(db)
+    await db.prepare('INSERT INTO clinic_directory (clinic_id, name, district, created_by, created_at) VALUES (?, ?, ?, ?, ?)')
+      .bind(id, name, district ?? null, input.createdBy, new Date().toISOString()).run()
+  } else {
+    memoryClinics.set(id, clinic)
+  }
+  return { ok: true, clinic }
+}
 
 function withState(account: RosterAccount, email: string, row?: D1Row): DistrictAccount {
   return {

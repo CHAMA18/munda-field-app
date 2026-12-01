@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { STORAGE_KEY, useApp } from '../store'
+import { SIGNED_OUT_KEY, STORAGE_KEY, useApp } from '../store'
 import { vaultExists } from '../lib/vault'
 import { useDistrictRole } from '../lib/access'
 import { getDemoSignIn, readSignInFields } from '../lib/credentials'
 import { t, type Locale } from '../lib/i18n'
 import { isNativeApp } from '../lib/native'
 import {
+  currentIdToken,
   refreshAuthUser,
   registerWithEmail,
   requestPasswordReset,
@@ -25,6 +26,18 @@ import { UseCredentials } from './UseCredentials'
 
 const PIN_LENGTH = 4
 const EMPTY_PIN = Array(PIN_LENGTH).fill('')
+
+/**
+ * A tab that signed out of the demo on purpose is not reopened by the demo: the
+ * sign-out would look like a button that does nothing.
+ */
+function signedOutInThisTab(): boolean {
+  try {
+    return Boolean(window.sessionStorage.getItem(SIGNED_OUT_KEY))
+  } catch {
+    return false
+  }
+}
 
 function initials(name: string) {
   return name
@@ -70,6 +83,7 @@ export function SignIn() {
   const [digits, setDigits] = useState<string[]>(EMPTY_PIN)
   /** The demo device's fixed passcode, filled in once it is known. */
   const [demoPin, setDemoPin] = useState<string | null>(null)
+  /** The demo device's own account, so a stale session can be handed back. */
   /** The demo credentials route had no passcode, so the screen asks as usual. */
   const [demoPinMissed, setDemoPinMissed] = useState(false)
   const [error, setError] = useState('')
@@ -79,10 +93,22 @@ export function SignIn() {
   /* A fresh device sets its passcode twice before the key is created. */
   const [stage, setStage] = useState<'enter' | 'confirm'>('enter')
   const [pendingPin, setPendingPin] = useState('')
+  /** The demo worker this device belongs to, from the local demo server. */
+  const [demoEmail, setDemoEmail] = useState<string | null>(null)
   const boxes = useRef<Array<HTMLInputElement | null>>([])
 
   const access = useDistrictRole('worker', user, online)
-  const canUnlock = hasRecords !== null && (
+  /**
+   * The demo device belongs to the demo worker. The three workspaces share one
+   * origin's session, so a clinic or district sign-in in another tab can land
+   * here; unlocking this device's records for that account would leave the screen
+   * on "Opening your round…" for a round it can never open.
+   */
+  const otherDemoAccount = Boolean(
+    __MUNDA_DEMO_AUTH__ && demoEmail && user &&
+      user.email.trim().toLowerCase() !== demoEmail.trim().toLowerCase(),
+  )
+  const canUnlock = !otherDemoAccount && hasRecords !== null && (
     access.status === 'allowed' || (access.status === 'offline' && hasRecords)
   )
   const pin = digits.join('')
@@ -113,17 +139,83 @@ export function SignIn() {
   useEffect(() => {
     if (!__MUNDA_DEMO_AUTH__) return
     const request = new AbortController()
-    void getDemoSignIn('worker', request.signal)
-      .then((saved) => {
-        if (request.signal.aborted) return
-        if (saved.passcode) setDemoPin(saved.passcode)
-        else setDemoPinMissed(true)
-      })
-      .catch(() => {
-        if (!request.signal.aborted) setDemoPinMissed(true)
-      })
-    return () => request.abort()
+    let retry: ReturnType<typeof setTimeout> | undefined
+    // A demo server that is still starting is not a demo without a passcode, so
+    // a failed look-up is retried before the screen falls back to asking. One
+    // failure used to strand the device on the unlock gate for good.
+    const load = (attempt: number) => {
+      void getDemoSignIn('worker', request.signal)
+        .then((saved) => {
+          if (request.signal.aborted) return
+          setDemoEmail(saved.email)
+          // An answer with no passcode is final: only an older demo omits it.
+          setDemoPinMissed(!saved.passcode)
+          if (saved.passcode) setDemoPin(saved.passcode)
+        })
+        .catch(() => {
+          if (request.signal.aborted) return
+          if (attempt < 4) retry = setTimeout(() => load(attempt + 1), 400 * (attempt + 1))
+          else setDemoPinMissed(true)
+        })
+    }
+    load(0)
+    return () => {
+      request.abort()
+      if (retry) clearTimeout(retry)
+    }
   }, [])
+
+  // The demo device is also its own account: it signs in with the credentials it
+  // already holds, so the field app opens on the round instead of a sign-in page.
+  const demoSignInDone = useRef(false)
+  /**
+   * Only a page that opened with no session signs itself in. The three workspaces
+   * share this origin's Firebase session, so signing the worker in from here after
+   * another desk signed out would take the session away from whoever is using it —
+   * the clinic desk would land back on its gate the moment it signed in.
+   */
+  const demoSignInAllowed = useRef(true)
+  useEffect(() => {
+    if (!user) return
+    demoSignInAllowed.current = false
+    // A real sign-in clears this tab's sign-out, so the demo opens next time.
+    try {
+      window.sessionStorage.removeItem(SIGNED_OUT_KEY)
+    } catch {
+      // Storage blocked: nothing to clear.
+    }
+  }, [user])
+  useEffect(() => {
+    if (!__MUNDA_DEMO_AUTH__ || user !== null || demoSignInDone.current) return
+    if (!demoSignInAllowed.current) return
+    // Someone who signed out on purpose asked for the sign-in screen, not this.
+    if (signedOutInThisTab()) return
+    demoSignInDone.current = true
+    const request = new AbortController()
+    let retry: ReturnType<typeof setTimeout> | undefined
+    const signIn = (attempt: number) => {
+      void getDemoSignIn('worker', request.signal)
+        .then(async (saved) => {
+          if (request.signal.aborted) return
+          // The three workspaces share this origin's session, so another one may
+          // already be signed in. Signing the demo worker in here would take the
+          // session away from the desk the person is using.
+          if (await currentIdToken().catch(() => null)) return
+          const result = await signInWithEmail(saved.email, saved.password)
+          if (!result.ok && !request.signal.aborted) setAuthError(result.message)
+        })
+        .catch(() => {
+          // The demo server may still be coming up; a later attempt opens the device.
+          if (request.signal.aborted || attempt >= 4) return
+          retry = setTimeout(() => signIn(attempt + 1), 400 * (attempt + 1))
+        })
+    }
+    signIn(0)
+    return () => {
+      request.abort()
+      if (retry) clearTimeout(retry)
+    }
+  }, [user])
 
   // Prefill the demo passcode on the unlock and setup screens. A failed attempt
   // leaves the boxes empty so a retry is deliberate, not a blind resubmit.
@@ -299,6 +391,15 @@ export function SignIn() {
     if (!result.ok) {
       setChecking(false)
       if (result.reason === 'access') {
+        // The demo device has exactly one account, so a record left behind by an
+        // earlier emulator run belongs to an id that no longer exists. Asking
+        // for a passcode could never satisfy that owner — the demo takes the
+        // device back instead, once, and provisions itself again.
+        if (__MUNDA_DEMO_AUTH__ && !demoRecovered.current) {
+          demoRecovered.current = true
+          resetDevice()
+          return
+        }
         setError('Use the worker account that owns this device’s records. Older records need a district connection once to confirm access.')
         resetEntry()
         return
@@ -333,6 +434,8 @@ export function SignIn() {
    */
   const demoOpening = Boolean(__MUNDA_DEMO_AUTH__ && canUnlock && !error && !demoPinMissed)
   const demoAttempts = useRef(0)
+  /** One self-repair per page: a demo device that cannot be reopened starts fresh. */
+  const demoRecovered = useRef(false)
   useEffect(() => {
     if (!__MUNDA_DEMO_AUTH__ || !demoPin || !canUnlock || checking || error || cooldown > 0) return
     // Two attempts cover the two demo cases: open an existing record, or set the
@@ -404,6 +507,27 @@ export function SignIn() {
 
   const signedIn = Boolean(user)
 
+  // The local demo device knows its own account and passcode, so it opens itself.
+  // Only a refused passcode or a missing demo route brings this page back — and
+  // never for a session this device does not own, which would wait here for a
+  // round it can never open instead of saying so.
+  const demoOpeningScreen = __MUNDA_DEMO_AUTH__ && !demoPinMissed && !error && !otherDemoAccount &&
+    (signedIn ? demoOpening : demoSignInAllowed.current && !signedOutInThisTab())
+  if (demoOpeningScreen) {
+    return (
+      <AuthShell
+        role="worker"
+        tools={<LanguagePicker language={language} reviewed={reviewed} onChange={changeLanguage} showLabel />}
+      >
+        <p className="auth-kicker">Demo device</p>
+        <h1 className="auth-title">Opening your round.</h1>
+        <p className="auth-lede" role="status">
+          Opening the encrypted records on this device…
+        </p>
+      </AuthShell>
+    )
+  }
+
   return (
     <AuthShell
       role="worker"
@@ -435,8 +559,10 @@ export function SignIn() {
           <p className="auth-lede">
             {signedIn && user && !user.emailVerified
               ? 'Confirm your email before opening district records.'
-              : signedIn && !canUnlock
-                ? access.status === 'checking' ? 'Checking district access…' : access.status === 'allowed' ? 'Checking this device…' : access.message
+                              : signedIn && !canUnlock
+                  ? otherDemoAccount
+                    ? 'This device belongs to the demo worker. Use a different account to open it.'
+                    : access.status === 'checking' ? 'Checking district access…' : access.status === 'allowed' ? 'Checking this device…' : access.message
                 : signedIn
                   ? demoOpening
                     ? 'This demo device already has its passcode, so it opens straight into the round.'

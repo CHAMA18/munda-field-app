@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { AuthShell } from '../components/AuthShell'
 import { Icon } from '../components/Icon'
-import { LanguagePicker } from '../components/LanguagePicker'
 import { SignInRoleSwitcher } from '../components/SignInRoleSwitcher'
 import { UseCredentials } from '../components/UseCredentials'
 import { useDistrictRole } from '../lib/access'
 import { readSignInFields } from '../lib/credentials'
 import { DeskLock } from '../components/DeskLock'
+import { GoogleMark } from '../components/GoogleMark'
 import { useIdleLock } from '../lib/deskLock'
 import { DEFAULT_LOCALE, t } from '../lib/i18n'
 import { useReviewedDeskLocale } from '../lib/packReview'
@@ -15,12 +15,12 @@ import {
   requestPasswordReset,
   resendVerificationEmail,
   signInWithEmail,
+  signInWithGoogle,
   signOutFirebase,
   watchAuthUser,
   type SignedInUser,
 } from '../lib/firebase'
 import { Workspace } from './Workspace'
-import { Appearance } from './Appearance'
 
 export function AdminApp() {
   const [user, setUser] = useState<SignedInUser | null | undefined>(undefined)
@@ -67,25 +67,12 @@ export function AdminApp() {
     if (user && lockedEmail) setLockedEmail(null)
   }, [user, lockedEmail])
 
-  const tools = (
-    <>
-      <LanguagePicker
-        language={deskLocale.language}
-        reviewed={deskLocale.reviewed}
-        onChange={deskLocale.onLanguageChange}
-        showLabel
-      />
-      <Appearance />
-    </>
-  )
-
   const denial = user && refused?.uid === user.uid ? refused.message : null
   if (lockedEmail) {
     return (
       <DeskLock
         role="admin"
         email={lockedEmail}
-        tools={tools}
         onUseDifferent={() => setLockedEmail(null)}
       />
     )
@@ -96,7 +83,7 @@ export function AdminApp() {
   const message = denial ?? ('message' in access ? access.message : null)
 
   return (
-    <AuthShell role="admin" tools={tools}>
+    <AuthShell role="admin">
       {user === undefined ? (
         <>
           <p className="auth-kicker">District sign-in</p>
@@ -146,6 +133,21 @@ function Login({ language }: Pick<ReturnType<typeof useReviewedDeskLocale>, 'lan
       if (!result.ok) setError(result.message)
     } catch {
       setError('Sign-in is unavailable. Try again shortly.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function google() {
+    if (busy) return
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const result = await signInWithGoogle()
+      if (!result.ok) setError(result.message)
+    } catch {
+      setError('Google sign-in is unavailable. Try again shortly.')
     } finally {
       setBusy(false)
     }
@@ -232,6 +234,17 @@ function Login({ language }: Pick<ReturnType<typeof useReviewedDeskLocale>, 'lan
       )}
       <button className="auth-submit auth-submit--solid" disabled={busy} type="submit" lang={busy ? 'en' : language}>
         {busy ? 'Please wait…' : t(language, 'common.signIn')} <Icon name="refer" size={16} />
+      </button>
+      <div className="auth-divider" role="separator" aria-label="Or">
+        <span>or</span>
+      </div>
+      <button
+        type="button"
+        className="auth-submit auth-submit--ghost"
+        onClick={() => void google()}
+        disabled={busy}
+      >
+        <GoogleMark /> Continue with Google
       </button>
       <p className="auth-fine">
         The account is checked by Firebase Auth against the district roster. Administrator actions

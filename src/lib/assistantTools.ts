@@ -13,6 +13,13 @@ export const ASSISTANT_TOOL_NAMES = ['list_today_visits', 'draft_visit_note', 'c
 
 export type AssistantToolName = (typeof ASSISTANT_TOOL_NAMES)[number]
 
+/** The tools that only compose a draft: answered and saved on this device. */
+export const DRAFT_TOOL_NAMES: readonly AssistantToolName[] = ['draft_visit_note', 'create_follow_up']
+
+export function isDraftTool(name: string): boolean {
+  return (DRAFT_TOOL_NAMES as readonly string[]).includes(name)
+}
+
 export interface AssistantToolCall {
   callId: string
   name: string

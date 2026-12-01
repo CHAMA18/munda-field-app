@@ -14,6 +14,20 @@ export function UseCredentials({ role, disabled, onFill }: {
 
   useEffect(() => () => request.current?.abort(), [])
 
+  // Demo only: the form opens with that portal's demo account already filled,
+  // so signing in is one click. Production never fills real credentials.
+  useEffect(() => {
+    if (!__MUNDA_DEMO_AUTH__) return
+    const controller = new AbortController()
+    getDemoSignIn(role, controller.signal)
+      .then((saved) => onFill(saved.email, saved.password))
+      .catch(() => {
+        // The button can still fill it; an unfilled form is not a failure.
+      })
+    return () => controller.abort()
+    // Once on mount: the demo account for this portal does not change.
+  }, [])
+
   async function fill(event: MouseEvent<HTMLButtonElement>) {
     const form = event.currentTarget.form
     if (disabled || request.current || !form) return

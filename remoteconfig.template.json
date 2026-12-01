@@ -1,0 +1,18 @@
+{
+  "conditions": [
+    {
+      "name": "always",
+      "expression": "true",
+      "tag": "default"
+    }
+  ],
+  "parameters": {
+    "protocol_pack_version": {
+      "defaultValue": {
+        "value": "2026.11-r2"
+      },
+      "conditionalValues": {}
+    }
+  },
+  "parameterGroups": {}
+}

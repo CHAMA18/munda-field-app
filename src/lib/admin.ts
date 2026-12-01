@@ -154,6 +154,13 @@ export function saveAdminAccount(token: string, change: AdminChange): Promise<{ 
   })
 }
 
+/** Opens a clinic in the district directory, before it has any staff. */
+export function createAdminClinic(token: string, input: { name: string; id?: string; district?: string }): Promise<{ clinic: { id: string; name: string } }> {
+  return requestDistrictJson('/api/admin/clinics', token, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input),
+  })
+}
+
 export function fetchAssistantSessionUsage(token: string, signal?: AbortSignal): Promise<AssistantSessionUsage> {
   return requestDistrictJson('/api/admin/assistant/sessions', token, { signal })
 }

@@ -42,7 +42,8 @@ test('clinic desk: dark mode leaves no light panel or unreadable text', async ({
   })
   await page.goto('/clinic.html')
   await signInDesk(page, 'desk@chikwanda.munda.health', 'Clinic email')
-  await expect(page.locator('.clinic-tabs')).toBeVisible({ timeout: 30_000 })
+  // Desk width: the sections live in the sidebar rail.
+  await expect(page.locator('.clinic-sidebar')).toBeVisible({ timeout: 30_000 })
   await expectDarkSurfaces(page, 'clinic desk')
 })
 

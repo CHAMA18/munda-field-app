@@ -8,7 +8,20 @@ import type { Household, ScheduledVisit, SecondOpinion } from '../types'
  */
 
 export type ClinicItemKind = 'referral' | 'escalation'
-export type ClinicActionName = 'claim' | 'acknowledge' | 'arrive' | 'assign' | 'answer'
+export type ClinicActionName = 'claim' | 'acknowledge' | 'arrive' | 'outcome' | 'assign' | 'answer'
+
+/**
+ * What happened to the mother or baby after arrival. Recorded by the clinic,
+ * so the referral is a closed care record and not just a delivered message.
+ */
+export type ReferralOutcome = 'seen' | 'treated' | 'referred_on' | 'other'
+
+export const REFERRAL_OUTCOMES: { code: ReferralOutcome; label: string }[] = [
+  { code: 'seen', label: 'Seen at the clinic' },
+  { code: 'treated', label: 'Treatment started' },
+  { code: 'referred_on', label: 'Referred on to a higher level' },
+  { code: 'other', label: 'Other' },
+]
 
 export type ReferralStage = 'new' | 'claimed' | 'acknowledged' | 'arrived'
 export type EscalationStage = 'new' | 'claimed' | 'answered'
@@ -32,6 +45,9 @@ export interface ClinicReferralItem {
   acknowledgedAt: string | null
   ackNote: string | null
   arrivedAt: string | null
+  outcome: ReferralOutcome | null
+  outcomeNote: string | null
+  outcomeAt: string | null
 }
 
 export interface ClinicEscalationItem {
@@ -72,10 +88,11 @@ export interface ClinicActionRequest {
   note?: string
   actorEmail?: string
   reviewer?: { email: string; name: string }
+  outcome?: ReferralOutcome
 }
 
 /** What the desk's browser is allowed to say: the action and its note. */
-export type ClinicActionInput = Pick<ClinicActionRequest, 'kind' | 'id' | 'action' | 'note'> & { reviewerEmail?: string }
+export type ClinicActionInput = Pick<ClinicActionRequest, 'kind' | 'id' | 'action' | 'note' | 'outcome'> & { reviewerEmail?: string }
 
 /** The desk's Firebase ID token; the server derives the nurse from it. */
 const bearer = (idToken: string) => ({ authorization: `Bearer ${idToken}` })
@@ -135,6 +152,8 @@ export interface ClinicTeamMember {
   workerId: string | null
   active: boolean
   revokedBefore: string | null
+  /** The clinic has asked this worker's device to erase itself. */
+  wipePending?: boolean
 }
 
 export interface ClinicTeam {
@@ -178,6 +197,20 @@ export async function fetchClinicTeam(idToken: string): Promise<ClinicTeam> {
   })
   if (!response.ok) throw await failure(response, 'Team unavailable')
   return (await response.json()) as ClinicTeam
+}
+
+/** Mark a worker's device for erasure at its next contact — or cancel that. */
+export async function setDeviceWipe(
+  idToken: string,
+  workerId: string,
+  wipe: boolean,
+): Promise<void> {
+  const response = await fetch(`/api/clinic/devices/${encodeURIComponent(workerId)}/wipe`, {
+    method: 'POST',
+    headers: await deskHeaders(idToken, { 'content-type': 'application/json' }),
+    body: JSON.stringify({ wipe }),
+  })
+  if (!response.ok) throw await failure(response, 'Wipe request failed')
 }
 
 /** Switch a roster account on or off; a revoked session dies on its next call. */
@@ -245,6 +278,49 @@ export async function restoreClinicRound(
   return (await response.json()) as { updatedAt: string; households: number; schedule: number }
 }
 
+/**
+ * A change the assistant proposed from the desk's own conversation.
+ *
+ * It is a row, not a message: approving it runs the desk's acknowledge path
+ * (same record, same audit), and rejecting it leaves the queue untouched.
+ */
+export interface ClinicProposal {
+  id: string
+  tool: string
+  targetId: string
+  note: string
+  status: 'proposed' | 'applied' | 'rejected' | 'failed'
+  accountName: string
+  accountEmail: string
+  createdAt: string
+  decidedAt: string | null
+  decidedBy: string | null
+  error: string | null
+}
+
+/** Undecided proposals for this desk, oldest first. */
+export async function fetchClinicProposals(idToken: string): Promise<ClinicProposal[]> {
+  const response = await fetch('/api/clinic/assistant/proposals', {
+    headers: await deskHeaders(idToken, { accept: 'application/json' }),
+  })
+  if (!response.ok) throw await failure(response, 'Proposals unavailable')
+  const body = (await response.json()) as { proposals?: ClinicProposal[] }
+  return body.proposals ?? []
+}
+
+/** One person decides; the district applies it once, whoever presses first. */
+export async function decideClinicProposal(
+  idToken: string,
+  id: string,
+  decision: 'approve' | 'reject',
+): Promise<void> {
+  const response = await fetch(`/api/clinic/assistant/proposals/${encodeURIComponent(id)}/${decision}`, {
+    method: 'POST',
+    headers: await deskHeaders(idToken, { 'content-type': 'application/json' }),
+  })
+  if (!response.ok) throw await failure(response, 'Proposal could not be decided')
+}
+
 export async function fetchClinicQueue(idToken: string): Promise<ClinicQueue> {
   const response = await fetch('/api/clinic/queue', {
     headers: await deskHeaders(idToken, { accept: 'application/json' }),
@@ -261,7 +337,7 @@ export async function sendClinicAction(
   const response = await fetch(`/api/clinic/${collection}/${encodeURIComponent(input.id)}/${input.action}`, {
     method: 'POST',
     headers: await deskHeaders(idToken, { 'content-type': 'application/json' }),
-    body: JSON.stringify({ note: input.note ?? '', reviewerEmail: input.reviewerEmail }),
+    body: JSON.stringify({ note: input.note ?? '', reviewerEmail: input.reviewerEmail, outcome: input.outcome }),
   })
   if (!response.ok) throw await failure(response, 'Action failed')
 }

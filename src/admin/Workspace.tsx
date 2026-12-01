@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Icon, type IconName } from '../components/Icon'
 import { AccessError } from '../lib/access'
-import { fetchAdminRoster, saveAdminAccount, updateAdminAccess, type AdminChange, type AdminClinic, type AdminPerson, type AdminRoster } from '../lib/admin'
+import { createAdminClinic, fetchAdminRoster, saveAdminAccount, updateAdminAccess, type AdminChange, type AdminClinic, type AdminPerson, type AdminRoster } from '../lib/admin'
 import { currentIdToken } from '../lib/firebase'
 import { Appearance } from './Appearance'
 import { Languages } from './Languages'
@@ -199,7 +199,8 @@ export function Workspace({ uid, onSignOut, onLock, onDenied }: WorkspaceProps) 
           {page === 'overview' && <Overview data={data} people={people} uid={uid} onDenied={onDenied} onPeople={showPeople}
             onClinics={() => setPage('clinics')} onHistory={() => setPage('history')} />}
           {page === 'people' && <People people={people} data={data} filters={filters} setFilters={setFilters} openAccount={openAccount} canChange={canChange} />}
-          {page === 'clinics' && <Clinics clinics={data.clinics} uid={uid} refreshedAt={data.generatedAt} onDenied={onDenied} onPeople={showPeople} />}
+          {page === 'clinics' && <Clinics clinics={data.clinics} uid={uid} refreshedAt={data.generatedAt} onDenied={onDenied} onPeople={showPeople}
+            canCreate={data.canEditRoster} onCreated={() => void load()} />}
           {page === 'history' && <AccessHistory clinics={data.clinics} uid={uid} refreshedAt={data.generatedAt} onDenied={onDenied} />}
         </>}
       </main>
@@ -344,16 +345,70 @@ function Coverage({ people }: { people: AdminPerson[] }) {
   </span>
 }
 
-function Clinics({ clinics, uid, refreshedAt, onDenied, onPeople }: {
+function Clinics({ clinics, uid, refreshedAt, onDenied, onPeople, canCreate, onCreated }: {
   clinics: AdminClinic[]; uid: string; refreshedAt: string; onDenied: (message: string) => void
-  onPeople: (filter: Partial<Filters>) => void
+  onPeople: (filter: Partial<Filters>) => void; canCreate: boolean; onCreated: () => void
 }) {
   const [position, setPosition] = useState(0)
+  const [creating, setCreating] = useState(false)
+  const [name, setName] = useState('')
+  const [clinicId, setClinicId] = useState('')
+  const [formError, setFormError] = useState('')
+  const [saving, setSaving] = useState(false)
   const pageSize = 6
   const last = Math.max(0, Math.ceil(clinics.length / pageSize) - 1)
   const current = Math.min(last, position)
+
+  /** A clinic is opened before it has staff, so it needs no account. */
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (saving) return
+    if (name.trim().length < 2) {
+      setFormError('Give the clinic a name.')
+      return
+    }
+    setSaving(true)
+    setFormError('')
+    try {
+      const token = await currentIdToken(uid)
+      if (!token) throw new AccessError(401, 'Sign in again to add a clinic.')
+      await createAdminClinic(token, { name: name.trim(), id: clinicId.trim() || undefined })
+      setName('')
+      setClinicId('')
+      setCreating(false)
+      onCreated()
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : 'The clinic could not be saved.'
+      if (cause instanceof AccessError && (cause.status === 401 || cause.status === 403)) onDenied(message)
+      else setFormError(message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
   return <>
-    <header className="admin-page-head"><h1>Clinics</h1><p>Review staffing and identify clinics that may need a follow-up.</p></header>
+    <header className="admin-page-head"><div><h1>Clinics</h1><p>Review staffing and identify clinics that may need a follow-up.</p></div>
+      {canCreate && <button className="admin-button admin-button--primary" type="button" aria-expanded={creating}
+        onClick={() => { setCreating((open) => !open); setFormError('') }}>
+        <Icon name={creating ? 'close' : 'plus'} size={16} /> {creating ? 'Close' : 'New clinic'}
+      </button>}
+    </header>
+    {creating && canCreate && <form className="admin-section admin-clinic-new" onSubmit={submit} aria-busy={saving}>
+      <h2>New clinic</h2>
+      <p>Opened in the directory first. Add its staff in People once they have accounts.</p>
+      <div className="admin-account-fields">
+        <label>Clinic name<input value={name} onChange={(event) => setName(event.target.value)} required maxLength={80} autoFocus /></label>
+        <label>Clinic id <span className="admin-hint">optional · lowercase, dashes</span>
+          <input value={clinicId} onChange={(event) => setClinicId(event.target.value)} maxLength={48} placeholder="Made from the name" />
+        </label>
+      </div>
+      {formError && <p className="admin-alert" role="alert">{formError}</p>}
+      <div className="admin-dialog-actions">
+        <button className="admin-button admin-button--outline" type="button" aria-disabled={saving}
+          onClick={() => { if (!saving) { setCreating(false); setFormError('') } }}>Cancel</button>
+        <button className="admin-button admin-button--primary" type="submit" aria-disabled={saving}>{saving ? 'Saving…' : 'Create clinic'}</button>
+      </div>
+    </form>}
     <div className="admin-clinic-grid">
       {clinics.slice(current * pageSize, (current + 1) * pageSize).map((clinic) => <section key={clinic.id} className="admin-section admin-clinic-card">
         <span className="admin-clinic-icon"><Icon name="home" size={23} /></span>

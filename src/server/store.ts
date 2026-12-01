@@ -6,6 +6,7 @@ import type {
   ClinicEscalationItem,
   ClinicItemKind,
   ClinicReferralItem,
+  ReferralOutcome,
 } from '../lib/clinic'
 import {
   FirestoreError,
@@ -133,6 +134,17 @@ const SCHEMA = [
      receipt TEXT,
      PRIMARY KEY (clinic_id, kind, item_id)
    )`,
+  // One row per worker device. A pending wipe means the clinic reported the
+  // device lost: the device erases itself at its next contact, and the
+  // district refuses its syncs until then. The wipe is per device, not per
+  // account, so revoking the login and wiping the phone are separate acts.
+  `CREATE TABLE IF NOT EXISTS device_flags (
+     clinic_id TEXT NOT NULL,
+     worker_id TEXT NOT NULL,
+     wipe_pending INTEGER NOT NULL DEFAULT 0,
+     updated_at TEXT NOT NULL,
+     PRIMARY KEY (clinic_id, worker_id)
+   )`,
 ]
 
 const schemaReady = new WeakMap<object, Promise<void>>()
@@ -233,6 +245,76 @@ const memory = {
   escalations: new Map<string, Record<string, unknown>>(),
   actions: [] as ClinicActionRecord[],
   syncItems: new Map<string, SyncReceiptRow>(),
+  deviceFlags: new Map<string, DeviceFlag>(),
+}
+
+export interface DeviceFlag {
+  clinicId: string
+  workerId: string
+  wipePending: boolean
+}
+
+const deviceKey = (clinicId: string, workerId: string) => `${clinicId}:${workerId}`
+
+/** Set or cancel the pending wipe for one worker's device. */
+export async function setDeviceWipe(
+  env: DistrictEnv,
+  clinicId: string,
+  workerId: string,
+  wipe: boolean,
+): Promise<DeviceFlag> {
+  const flag: DeviceFlag = { clinicId, workerId, wipePending: wipe }
+  if (!env.DB) {
+    memory.deviceFlags.set(deviceKey(clinicId, workerId), flag)
+    return flag
+  }
+  const db = env.DB
+  await ensureSchema(db)
+  await db
+    .prepare(
+      `INSERT INTO device_flags (clinic_id, worker_id, wipe_pending, updated_at)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT (clinic_id, worker_id) DO UPDATE SET
+         wipe_pending = excluded.wipe_pending,
+         updated_at = excluded.updated_at`,
+    )
+    .bind(clinicId, workerId, wipe ? 1 : 0, new Date().toISOString())
+    .run()
+  return flag
+}
+
+export async function readDeviceWipe(
+  env: DistrictEnv,
+  clinicId: string,
+  workerId: string,
+): Promise<DeviceFlag | null> {
+  if (!env.DB) return memory.deviceFlags.get(deviceKey(clinicId, workerId)) ?? null
+  const db = env.DB
+  await ensureSchema(db)
+  const result = await db
+    .prepare('SELECT wipe_pending FROM device_flags WHERE clinic_id = ? AND worker_id = ?')
+    .bind(clinicId, workerId)
+    .all?.()
+  const row = result?.results?.[0]
+  if (!row) return null
+  return { clinicId, workerId, wipePending: Number(row.wipe_pending) === 1 }
+}
+
+export async function listDeviceWipes(env: DistrictEnv, clinicId: string): Promise<DeviceFlag[]> {
+  if (!env.DB) {
+    return [...memory.deviceFlags.values()].filter((row) => row.clinicId === clinicId)
+  }
+  const db = env.DB
+  await ensureSchema(db)
+  const result = await db
+    .prepare('SELECT worker_id, wipe_pending FROM device_flags WHERE clinic_id = ?')
+    .bind(clinicId)
+    .all?.()
+  return (result?.results ?? []).map((row) => ({
+    clinicId,
+    workerId: text(row.worker_id),
+    wipePending: Number(row.wipe_pending) === 1,
+  }))
 }
 
 export async function persistSync(
@@ -383,6 +465,25 @@ interface Folded {
   arrivedAt: string | null
   answeredAt: string | null
   answerNote: string | null
+  outcome: ReferralOutcome | null
+  outcomeNote: string | null
+  outcomeAt: string | null
+}
+
+const REFERRAL_OUTCOME_CODES = new Set<string>(['seen', 'treated', 'referred_on', 'other'])
+
+/** The outcome action carries its code and note as JSON, the way `assign` does. */
+function parseOutcomeNote(note: string): { outcome: ReferralOutcome; note: string } | null {
+  try {
+    const parsed = JSON.parse(note) as { outcome?: unknown; note?: unknown }
+    if (typeof parsed.outcome !== 'string' || !REFERRAL_OUTCOME_CODES.has(parsed.outcome)) return null
+    return {
+      outcome: parsed.outcome as ReferralOutcome,
+      note: typeof parsed.note === 'string' ? parsed.note : '',
+    }
+  } catch {
+    return null
+  }
 }
 
 /** The newest state of one item, folded from its action history. */
@@ -397,6 +498,9 @@ function foldActions(actions: ClinicActionRecord[]): Folded {
     arrivedAt: null,
     answeredAt: null,
     answerNote: null,
+    outcome: null,
+    outcomeNote: null,
+    outcomeAt: null,
   }
 
   for (const action of actions) {
@@ -421,6 +525,18 @@ function foldActions(actions: ClinicActionRecord[]): Folded {
         folded.claimedAt ??= action.at
         folded.claimedBy ??= action.nurse
         break
+      case 'outcome': {
+        // The newest outcome wins, so a correction replaces the first record.
+        const parsed = parseOutcomeNote(action.note)
+        if (parsed) {
+          folded.outcome = parsed.outcome
+          folded.outcomeNote = parsed.note || null
+          folded.outcomeAt = action.at
+        }
+        folded.claimedAt ??= action.at
+        folded.claimedBy ??= action.nurse
+        break
+      }
       case 'answer':
         folded.answeredAt = action.at
         folded.answeredBy = action.nurse
@@ -474,6 +590,22 @@ export interface ClinicQueueRows {
   escalations: ClinicEscalationItem[]
 }
 
+/**
+ * The households this worker has already completed, for the assistant's round
+ * read. `null` when the district has no record store at all — a demo deployment
+ * — because "not done" and "unknown" are different answers to give a model.
+ */
+export async function listCompletedHouseholds(
+  env: DistrictEnv, clinicId: string, workerId: string,
+): Promise<string[] | null> {
+  if (!env.DB) return null
+  await ensureSchema(env.DB)
+  const result = await env.DB.prepare(
+    'SELECT DISTINCT household_id FROM visits WHERE clinic_id = ? AND worker_id = ? AND completed_at IS NOT NULL',
+  ).bind(clinicId, workerId).all?.()
+  return (result?.results ?? []).map((row) => text(row.household_id))
+}
+
 export async function listFieldProgress(
   env: DistrictEnv, clinicId: string, workerId: string, token?: string,
 ): Promise<{ referrals: ReferralProgress[]; opinions: OpinionProgress[] }> {
@@ -503,8 +635,8 @@ export async function listFieldProgress(
     referrals: referralIds.flatMap((id) => {
       const history = actions.get(`referral:${id}`)
       if (!history) return []
-      const { claimedAt, claimedBy, acknowledgedAt, ackNote, arrivedAt } = foldActions(history)
-      return [{ id, nurse: claimedBy, claimedAt, acknowledgedAt, ackNote, arrivedAt }]
+      const { claimedAt, claimedBy, acknowledgedAt, ackNote, arrivedAt, outcome, outcomeNote, outcomeAt } = foldActions(history)
+      return [{ id, nurse: claimedBy, claimedAt, acknowledgedAt, ackNote, arrivedAt, outcome, outcomeNote, outcomeAt }]
     }),
     opinions: escalationIds.flatMap((id) => {
       const history = actions.get(`escalation:${id}`)
@@ -590,6 +722,9 @@ export async function listClinicQueue(
         acknowledgedAt: folded.acknowledgedAt,
         ackNote: folded.ackNote,
         arrivedAt: folded.arrivedAt,
+        outcome: folded.outcome,
+        outcomeNote: folded.outcomeNote,
+        outcomeAt: folded.outcomeAt,
       })
     }
 
@@ -666,6 +801,9 @@ function referralItem(row: Record<string, unknown>, folded: Folded): ClinicRefer
     acknowledgedAt: folded.acknowledgedAt,
     ackNote: folded.ackNote,
     arrivedAt: folded.arrivedAt,
+    outcome: folded.outcome,
+    outcomeNote: folded.outcomeNote,
+    outcomeAt: folded.outcomeAt,
   }
 }
 
@@ -806,6 +944,19 @@ export async function recordClinicAction(
     }
     if (current.arrivedAt) {
       return { ok: false, status: 409, error: 'That referral is already marked arrived' }
+    }
+  }
+
+  if (input.action === 'outcome') {
+    if (input.kind !== 'referral' || !current.arrivedAt) {
+      return {
+        ok: false,
+        status: 409,
+        error: 'Record the outcome only after the referral is marked arrived',
+      }
+    }
+    if (!parseOutcomeNote(input.note ?? '')) {
+      return { ok: false, status: 409, error: 'Choose a valid outcome for this referral' }
     }
   }
 

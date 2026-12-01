@@ -14,6 +14,7 @@
  */
 
 import { appUrl } from './api'
+import { storeSavedSignIn } from './credentials'
 import { isNativeApp } from './native'
 import {
   nativeGoogleConfigured,
@@ -80,11 +81,39 @@ export async function watchAuthUser(
   onChange: (user: SignedInUser | null) => void,
 ): Promise<() => void> {
   const [{ getAuth, onAuthStateChanged }] = await Promise.all([loadAuth(), firebaseApp()])
-  return onAuthStateChanged(getAuth(await firebaseApp()), (user) =>
-    onChange(
-      user ? { uid: user.uid, email: user.email ?? '', emailVerified: user.emailVerified } : null,
-    ),
-  )
+  const auth = getAuth(await firebaseApp())
+  /** Undefined until the first report, so "signed out" is delivered once too. */
+  let reported: string | null | undefined
+  const report = (user: { uid: string; email: string | null; emailVerified: boolean } | null) => {
+    const next = user
+      ? { uid: user.uid, email: user.email ?? '', emailVerified: user.emailVerified }
+      : null
+    const key = next ? `${next.uid}:${next.email}:${next.emailVerified}` : null
+    if (key === reported) return
+    reported = key
+    onChange(next)
+  }
+  const stop = onAuthStateChanged(auth, report)
+  // The three workspaces share this origin's session, and a tab in the background
+  // does not always hear another tab sign in or out. It re-reads the session when
+  // the person comes back to it, so no workspace keeps a screen that is no longer
+  // true — a desk left open on the worker's round, or the reverse.
+  const readNow = () => report(auth.currentUser)
+  const resync = () => {
+    if (!document.hidden) readNow()
+  }
+  window.addEventListener('focus', resync)
+  document.addEventListener('visibilitychange', resync)
+  // The first callback can describe the session this tab started with, before the
+  // SDK picks up a sign-in another tab made. Two reads after it has settled cost
+  // nothing and spare the page a screen that belongs to the previous account.
+  const settle = [window.setTimeout(readNow, 0), window.setTimeout(readNow, 800)]
+  return () => {
+    stop()
+    settle.forEach((timer) => window.clearTimeout(timer))
+    window.removeEventListener('focus', resync)
+    document.removeEventListener('visibilitychange', resync)
+  }
 }
 
 export type SignInOutcome = { ok: true; email: string } | { ok: false; message: string }
@@ -135,6 +164,11 @@ export async function signInWithEmail(email: string, password: string): Promise<
       email.trim(),
       password,
     )
+    // Only a login Firebase accepted is worth remembering: the next visit's
+    // Use Credentials button fills from the browser store, not from this app.
+    if (!__MUNDA_DEMO_AUTH__) {
+      void storeSavedSignIn(credential.user.email ?? email.trim(), password)
+    }
     return { ok: true, email: credential.user.email ?? email.trim() }
   } catch (error) {
     return { ok: false, message: authMessage(error) }
@@ -361,15 +395,50 @@ export async function signOutFirebase(): Promise<void> {
 }
 
 /**
+ * Codes that mean the stored session is gone for good: the account was deleted
+ * or disabled, or the auth backend no longer knows the refresh token. The last
+ * one is routine in development — the emulator keeps its users in memory, so a
+ * restart invalidates every session the browser still holds. Retrying cannot
+ * help, so the session has to be dropped.
+ */
+const DEAD_SESSION_CODES = new Set([
+  'auth/invalid-refresh-token',
+  'auth/user-token-expired',
+  'auth/invalid-user-token',
+  'auth/user-not-found',
+  'auth/user-disabled',
+])
+
+function isDeadSession(error: unknown): boolean {
+  return DEAD_SESSION_CODES.has((error as { code?: string })?.code ?? '')
+}
+
+/**
  * The bearer token for the district API, or null when nobody is signed in.
  * Throws when the cached token has expired and cannot be refreshed without
  * signal — the caller treats that like any other dropped connection.
+ *
+ * A session the auth backend has forgotten is dropped rather than reported: the
+ * sign-out flips the page back to its sign-in screen, where the person can sign
+ * in again, instead of leaving the workspace saying the district is unreachable
+ * for as long as the browser keeps the dead session.
  */
 export async function currentIdToken(expectedUid?: string): Promise<string | null> {
-  const { getAuth } = await loadAuth()
-  const user = getAuth(await firebaseApp()).currentUser
+  const { getAuth, signOut } = await loadAuth()
+  const auth = getAuth(await firebaseApp())
+  // Never answer "nobody is signed in" before the stored session is restored:
+  // the sign-in screens use that answer to decide whether to sign someone in.
+  await auth.authStateReady().catch(() => {})
+  const user = auth.currentUser
   if (!user || (expectedUid && user.uid !== expectedUid)) return null
-  return user.getIdToken()
+  try {
+    return await user.getIdToken()
+  } catch (error) {
+    if (!isDeadSession(error)) throw error
+    if (import.meta.env.DEV) console.warn('[auth] dropping a dead session', (error as { code?: string }).code)
+    await signOut(auth).catch(() => {})
+    return null
+  }
 }
 
 /** Initialise Firebase once per page and record a surface-tagged page view. */

@@ -29,6 +29,26 @@ export function relative(iso?: string | null): string {
   return `${days} days ago`
 }
 
+/**
+ * How long an item has been waiting at the desk, in whole minutes. Null when
+ * neither timestamp is readable; a device clock ahead of the desk's makes the
+ * wait negative, which reads as zero rather than a negative age.
+ */
+export function waitingMinutes(item: { receivedAt: string | null; createdAt: string | null }): number | null {
+  const since = item.receivedAt ?? item.createdAt
+  if (!since) return null
+  const minutes = Math.floor((Date.now() - Date.parse(since)) / 60000)
+  if (!Number.isFinite(minutes)) return null
+  return Math.max(0, minutes)
+}
+
+export function waitingLabel(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  return rest ? `${hours}h ${rest}m` : `${hours}h`
+}
+
 export function durationLabel(km: number): string {
   const minutes = Math.round((km / 4.5) * 60)
   if (minutes < 60) return `${minutes} min walk`

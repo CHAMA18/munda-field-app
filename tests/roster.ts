@@ -29,6 +29,18 @@ export const TEST_ENV: DistrictEnv = {
   }),
 }
 
+/**
+ * The executor counts tool calls per turn, so every call has to name one. These
+ * suites call the route directly and name a turn after the call id; the cap
+ * tests in `assistantLimits.test.ts` pick their own turns deliberately.
+ */
+export function withTurnId(body: unknown): unknown {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return body
+  const row = body as { callId?: unknown; turnId?: unknown }
+  if (typeof row.callId !== 'string' || row.turnId !== undefined) return body
+  return { ...row, turnId: `turn-${row.callId}` }
+}
+
 export function d1Adapter(db: Database): NonNullable<DistrictEnv['DB']> {
   return {
     prepare(sql) {

@@ -16,6 +16,9 @@ export interface ReferralProgress {
   acknowledgedAt: string | null
   ackNote: string | null
   arrivedAt: string | null
+  outcome: 'seen' | 'treated' | 'referred_on' | 'other' | null
+  outcomeNote: string | null
+  outcomeAt: string | null
 }
 
 /**

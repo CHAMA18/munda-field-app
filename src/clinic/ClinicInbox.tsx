@@ -5,19 +5,26 @@ import type {
   ClinicItemKind,
   ClinicQueue,
   ClinicReferralItem,
+  ReferralOutcome,
 } from '../lib/clinic'
 import {
   clinicErrorMessage,
   ClinicRequestError,
+  decideClinicProposal,
+  fetchClinicProposals,
   fetchClinicQueue,
   fetchClinicTeam,
+  REFERRAL_OUTCOMES,
   sendClinicAction,
+  setDeviceWipe,
   setClinicAccountActive,
+  type ClinicProposal,
   type ClinicTeam,
 } from '../lib/clinic'
-import { clock, relative } from '../lib/time'
+import { clock, relative, waitingLabel, waitingMinutes } from '../lib/time'
 import { RoundEditor } from './RoundEditor'
 import { ClinicNavDrawer, type ClinicTab } from './ClinicNavDrawer'
+import { ClinicSidebar } from './ClinicSidebar'
 import { AuthShell } from '../components/AuthShell'
 import { DeskLock } from '../components/DeskLock'
 import { useIdleLock } from '../lib/deskLock'
@@ -46,6 +53,25 @@ import { readThemePreference, useDocumentTheme, useSharedThemePreference, type T
 
 type Tab = ClinicTab
 type ClinicLanguage = ReturnType<typeof useReviewedDeskLocale>
+
+/**
+ * An unclaimed immediate case needs a nurse within this window; past it the
+ * card says so plainly instead of waiting for someone to notice the clock.
+ */
+const SLA_MINUTES = 30
+
+
+
+function WaitingBadge({ item, urgent }: { item: { receivedAt: string | null; createdAt: string | null }; urgent: boolean }) {
+  const minutes = waitingMinutes(item)
+  if (minutes === null) return null
+  const late = urgent && minutes > SLA_MINUTES
+  return (
+    <span className={`inbox-waiting${late ? ' late' : ''}`} role="status">
+      Unclaimed · waiting {waitingLabel(minutes)}{late ? ' — overdue' : ''}
+    </span>
+  )
+}
 
 /**
  * The desk is gated on a clinic account. The queue holds named households, so it
@@ -408,6 +434,8 @@ function ClinicBoard({ user, onSignOut, onLock, onDenied, theme, onTheme, langua
   onTheme: (theme: Theme) => void
 }) {
   const [queue, setQueue] = useState<ClinicQueue | null>(null)
+  const [proposals, setProposals] = useState<ClinicProposal[]>([])
+  const [proposalNote, setProposalNote] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [tab, setTab] = useState<Tab>('referrals')
   const [navOpen, setNavOpen] = useState(false)
@@ -422,8 +450,17 @@ function ClinicBoard({ user, onSignOut, onLock, onDenied, theme, onTheme, langua
         onSignOut()
         return
       }
-      const next = await fetchClinicQueue(token)
+      // The proposals ride along with the queue, so a draft the assistant filed
+      // mid-conversation shows up on the same refresh without its own timer.
+      const [next, pending] = await Promise.all([
+        fetchClinicQueue(token),
+        // A failed read keeps the cards already on screen: a transient district
+        // error must not look like "nothing to approve", least of all under a
+        // nurse's cursor.
+        fetchClinicProposals(token).catch(() => null),
+      ])
       setQueue(next)
+      if (pending) setProposals(pending)
       setError(null)
     } catch (cause) {
       if (cause instanceof ClinicRequestError && cause.status === 403) {
@@ -443,7 +480,7 @@ function ClinicBoard({ user, onSignOut, onLock, onDenied, theme, onTheme, langua
     return () => window.clearInterval(timer)
   }, [load])
 
-  const run = async (kind: ClinicItemKind, id: string, action: ClinicActionName, note?: string, reviewerEmail?: string) => {
+  const run = async (kind: ClinicItemKind, id: string, action: ClinicActionName, note?: string, reviewerEmail?: string, outcome?: ReferralOutcome) => {
     const key = `${id}:${action}`
     setBusy(key)
     try {
@@ -452,9 +489,9 @@ function ClinicBoard({ user, onSignOut, onLock, onDenied, theme, onTheme, langua
         onSignOut()
         return
       }
-      await sendClinicAction(token, { kind, id, action, note, reviewerEmail })
+      await sendClinicAction(token, { kind, id, action, note, reviewerEmail, outcome })
       setEditor(null)
-      setDraft((current) => ({ ...current, [id]: '' }))
+      setDraft((current) => ({ ...current, [id]: '', [`outcome:${id}`]: '' }))
       await load()
     } catch (cause) {
       if (cause instanceof ClinicRequestError && cause.status === 403) {
@@ -463,6 +500,42 @@ function ClinicBoard({ user, onSignOut, onLock, onDenied, theme, onTheme, langua
       }
       const message = clinicErrorMessage(cause, onSignOut)
       if (message) setError(message)
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  /**
+   * Approving runs the desk's acknowledge path on the district; the list then
+   * reloads, so a card that another nurse already decided disappears rather
+   * than sitting there as a stale button.
+   */
+  const decide = async (id: string, decision: 'approve' | 'reject') => {
+    const key = `proposal:${id}:${decision}`
+    setBusy(key)
+    setProposalNote('')
+    try {
+      const token = await currentIdToken(user.uid)
+      if (!token) {
+        onSignOut()
+        return
+      }
+      await decideClinicProposal(token, id, decision)
+      setProposalNote(
+        decision === 'approve'
+          ? 'Acknowledged — the note and the audit row are on the referral now.'
+          : 'Rejected. Nothing was written to the queue.',
+      )
+      await load()
+    } catch (cause) {
+      if (cause instanceof ClinicRequestError && cause.status === 403) {
+        onDenied(user.uid, cause.message)
+        return
+      }
+      const message = clinicErrorMessage(cause, onSignOut)
+      if (message) setError(message)
+      // A decision that lost a race is not an error to retry blindly: reload.
+      await load()
     } finally {
       setBusy(null)
     }
@@ -530,7 +603,16 @@ function ClinicBoard({ user, onSignOut, onLock, onDenied, theme, onTheme, langua
         </div>
       </header>
 
-      <main className="clinic-main">
+      <div className="clinic-body">
+        <ClinicSidebar
+          tab={tab}
+          onTab={setTab}
+          referrals={referrals.length}
+          escalations={escalations.length}
+          language={language}
+        />
+
+        <main className="clinic-main">
         <div className="clinic-intro">
           <div>
             <p className="eyebrow">Referral intake</p>
@@ -578,6 +660,29 @@ function ClinicBoard({ user, onSignOut, onLock, onDenied, theme, onTheme, langua
             <span>Opinions open</span>
           </div>
         </section>
+
+        {/* A draft the assistant filed waits here until someone at the desk acts. */}
+        {proposalNote && (
+          <p className="clinic-success" role="status">
+            <Icon name="check" size={14} /> {proposalNote}
+          </p>
+        )}
+
+        {proposals.length > 0 && (
+          <section className="clinic-panel proposal-panel" aria-label="Assistant proposals">
+            <header className="section-head">
+              <h2>From the assistant</h2>
+              <span className="chip chip--neutral chip--xs">{proposals.length} waiting</span>
+            </header>
+            <p className="clinic-lede">
+              Munda drafted these from this desk's own conversation. Nothing is on the record until
+              someone here approves it.
+            </p>
+            {proposals.map((proposal) => (
+              <ProposalCard key={proposal.id} proposal={proposal} busy={busy} onDecide={decide} />
+            ))}
+          </section>
+        )}
 
         <div className="clinic-tabs" role="tablist" lang={language} aria-label={t(language, 'clinic.queues')}>
           <button
@@ -664,7 +769,8 @@ function ClinicBoard({ user, onSignOut, onLock, onDenied, theme, onTheme, langua
           Referrals stay on the device until signal, then arrive here in one batch. Nothing is
           auto-closed: a case only moves when someone at this desk touches it.
         </p>
-      </main>
+        </main>
+      </div>
       <AssistantBubble
         surface="clinic"
         uid={user.uid}
@@ -682,12 +788,15 @@ interface CardProps<T> {
   draft: Record<string, string>
   onEditor: (id: string | null) => void
   onDraft: (id: string, value: string) => void
-  onAction: (kind: ClinicItemKind, id: string, action: ClinicActionName, note?: string, reviewerEmail?: string) => Promise<void>
+  onAction: (kind: ClinicItemKind, id: string, action: ClinicActionName, note?: string, reviewerEmail?: string, outcome?: ReferralOutcome) => Promise<void>
 }
 
 function ReferralCard({ item, busy, editor, draft, onEditor, onDraft, onAction }: CardProps<ClinicReferralItem>) {
   const isBusy = busy?.startsWith(item.id) ?? false
   const note = draft[item.id] ?? ''
+  // The outcome editor drafts under its own key: sharing the acknowledgement
+  // draft would carry the worker note into the outcome field (and back).
+  const outcomeNote = draft[`outcome:${item.id}`] ?? ''
   const immediate = item.urgency === 'immediate'
 
   return (
@@ -697,6 +806,7 @@ function ReferralCard({ item, busy, editor, draft, onEditor, onDraft, onAction }
           {immediate ? 'Immediate' : 'Same day'}
         </span>
         <span className="inbox-ref">{item.id.replace('ref-', 'R-').toUpperCase()}</span>
+        {item.stage === 'new' && <WaitingBadge item={item} urgent={immediate} />}
         <span className="inbox-time">
           queued {clock(item.createdAt)} · arrived {clock(item.receivedAt)} · {relative(item.receivedAt)}
         </span>
@@ -760,11 +870,40 @@ function ReferralCard({ item, busy, editor, draft, onEditor, onDraft, onAction }
         )}
 
         {item.stage === 'arrived' && (
-          <span className="inbox-done">
-            <Icon name="check" size={14} /> Closed · arrived {clock(item.arrivedAt)}
-          </span>
+          <>
+            <span className="inbox-done">
+              <Icon name="check" size={14} /> Arrived {clock(item.arrivedAt)}
+            </span>
+            <button
+              className="btn btn--outline"
+              onClick={() => onEditor(editor === `outcome:${item.id}` ? null : `outcome:${item.id}`)}
+            >
+              <Icon name="book" size={15} /> {item.outcome ? 'Update outcome' : 'Record outcome'}
+            </button>
+          </>
         )}
       </div>
+
+      {item.stage === 'arrived' && item.outcome && (
+        <p className="inbox-ack">
+          <Icon name="check" size={13} />
+          <span>
+            <strong>Outcome:</strong> {REFERRAL_OUTCOMES.find((row) => row.code === item.outcome)?.label ?? item.outcome}
+            {item.outcomeNote ? ` — ${item.outcomeNote}` : ''}
+            {item.outcomeAt ? ` · recorded ${clock(item.outcomeAt)}` : ''}
+          </span>
+        </p>
+      )}
+
+      {item.stage === 'arrived' && editor === `outcome:${item.id}` && (
+        <OutcomeEditor
+          item={item}
+          note={outcomeNote || item.outcomeNote || ''}
+          isBusy={isBusy}
+          onDraft={(value) => onDraft(`outcome:${item.id}`, value)}
+          onSubmit={(code, text) => void onAction('referral', item.id, 'outcome', text, undefined, code)}
+        />
+      )}
 
       {editor === item.id && !item.acknowledgedAt && (
         <form
@@ -798,6 +937,126 @@ function ReferralCard({ item, busy, editor, draft, onEditor, onDraft, onAction }
           <span>
             <strong>Acknowledgement sent:</strong> {item.ackNote}
           </span>
+        </p>
+      )}
+    </article>
+  )
+}
+
+/**
+ * What happened after arrival. The code is the record the district counts;
+ * the note is the detail a worker on the next round can act on.
+ */
+function OutcomeEditor({
+  item,
+  note,
+  isBusy,
+  onDraft,
+  onSubmit,
+}: {
+  item: ClinicReferralItem
+  note: string
+  isBusy: boolean
+  onDraft: (value: string) => void
+  onSubmit: (code: ReferralOutcome, text: string) => void
+}) {
+  const [code, setCode] = useState<ReferralOutcome>(item.outcome ?? 'seen')
+  return (
+    <form
+      className="inbox-editor"
+      onSubmit={(event) => {
+        event.preventDefault()
+        onSubmit(code, note.trim())
+      }}
+    >
+      <label htmlFor={`outcome-${item.id}`}>What happened after arrival</label>
+      <select
+        id={`outcome-${item.id}`}
+        value={code}
+        onChange={(event) => setCode(event.target.value as ReferralOutcome)}
+      >
+        {REFERRAL_OUTCOMES.map((row) => (
+          <option key={row.code} value={row.code}>{row.label}</option>
+        ))}
+      </select>
+      <textarea
+        id={`outcome-note-${item.id}`}
+        value={note}
+        rows={3}
+        maxLength={600}
+        placeholder="Detail for the record, e.g. admitted to the antenatal bay; newborn volume feeds started."
+        onChange={(event) => onDraft(event.target.value)}
+      />
+      <div className="inbox-editor-foot">
+        <span>Closes this referral on the clinic record.</span>
+        <button className="btn btn--primary" type="submit" disabled={isBusy}>
+          {isBusy ? 'Saving…' : 'Record outcome'}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+function proposalTitle(proposal: ClinicProposal) {
+  return proposal.tool === 'acknowledge_referral'
+    ? `Acknowledge ${proposal.targetId.replace('ref-', 'R-').toUpperCase()}`
+    : proposal.tool
+}
+
+/**
+ * One proposal, with the two things a nurse can do about it.
+ *
+ * The note is shown exactly as the assistant captured it, because this is the
+ * last place it can be read before it lands on the referral.
+ */
+function ProposalCard({
+  proposal,
+  busy,
+  onDecide,
+}: {
+  proposal: ClinicProposal
+  busy: string | null
+  onDecide: (id: string, decision: 'approve' | 'reject') => Promise<void>
+}) {
+  const approving = busy === `proposal:${proposal.id}:approve`
+  const rejecting = busy === `proposal:${proposal.id}:reject`
+  return (
+    <article className="proposal-card">
+      <header className="proposal-head">
+        <strong>{proposalTitle(proposal)}</strong>
+        <span className="proposal-meta">
+          drafted by {proposal.accountName} · {relative(proposal.createdAt)}
+        </span>
+      </header>
+      <dl className="proposal-facts">
+        <div>
+          <dt>Referral</dt>
+          <dd>{proposal.targetId.replace('ref-', 'R-').toUpperCase()}</dd>
+        </div>
+        <div>
+          <dt>Note for the record</dt>
+          <dd>{proposal.note}</dd>
+        </div>
+      </dl>
+      <div className="proposal-actions">
+        <button
+          className="btn btn--primary"
+          disabled={Boolean(busy)}
+          onClick={() => void onDecide(proposal.id, 'approve')}
+        >
+          <Icon name="check" size={15} /> {approving ? 'Approving…' : 'Approve and acknowledge'}
+        </button>
+        <button
+          className="btn btn--outline"
+          disabled={Boolean(busy)}
+          onClick={() => void onDecide(proposal.id, 'reject')}
+        >
+          {rejecting ? 'Rejecting…' : 'Reject'}
+        </button>
+      </div>
+      {proposal.error && (
+        <p className="clinic-error">
+          <Icon name="offline" size={14} /> {proposal.error}
         </p>
       )}
     </article>
@@ -860,6 +1119,7 @@ function EscalationCard({
       <header className="inbox-head">
         <span className="inbox-priority">Second opinion</span>
         <span className="inbox-ref">{item.id.replace('esc-', 'E-').toUpperCase()}</span>
+        {item.stage === 'new' && <WaitingBadge item={item} urgent />}
         <span className="inbox-time">asked {clock(item.createdAt)} · arrived {clock(item.receivedAt)}</span>
       </header>
 
@@ -1039,29 +1299,22 @@ function ClinicSetup({ onSignOut, uid }: { onSignOut: () => void; uid: string })
     }
   }, [onSignOut, uid])
 
-  const switchAccount = async (email: string, active: boolean) => {
+  /** One busy/error/note dance for both team actions; only the call differs. */
+  const runTeamAction = async (
+    email: string,
+    action: (token: string) => Promise<void>,
+    apply: (current: ClinicTeam) => ClinicTeam,
+    note: string,
+  ) => {
     setBusy(email)
     setError('')
     setNote('')
     try {
       const token = await currentIdToken(uid)
       if (!token) return onSignOut()
-      await setClinicAccountActive(token, email, active)
-      setTeam((current) =>
-        current
-          ? {
-              ...current,
-              accounts: current.accounts.map((row) =>
-                row.email === email ? { ...row, active } : row,
-              ),
-            }
-          : current,
-      )
-      setNote(
-        active
-          ? `${email} can use the field app again at its next request.`
-          : `${email} is switched off. Its open session stops on the next request.`,
-      )
+      await action(token)
+      setTeam((current) => (current ? apply(current) : current))
+      setNote(note)
     } catch (cause) {
       const message = clinicErrorMessage(cause, onSignOut)
       if (message) setError(message)
@@ -1069,6 +1322,36 @@ function ClinicSetup({ onSignOut, uid }: { onSignOut: () => void; uid: string })
       setBusy('')
     }
   }
+
+  const switchAccount = (email: string, active: boolean) =>
+    runTeamAction(
+      email,
+      (token) => setClinicAccountActive(token, email, active),
+      (current) => ({
+        ...current,
+        accounts: current.accounts.map((row) =>
+          row.email === email ? { ...row, active } : row,
+        ),
+      }),
+      active
+        ? `${email} can use the field app again at its next request.`
+        : `${email} is switched off. Its open session stops on the next request.`,
+    )
+
+  const requestWipe = (workerId: string, email: string, wipe: boolean) =>
+    runTeamAction(
+      email,
+      (token) => setDeviceWipe(token, workerId, wipe),
+      (current) => ({
+        ...current,
+        accounts: current.accounts.map((row) =>
+          row.workerId === workerId ? { ...row, wipePending: wipe } : row,
+        ),
+      }),
+      wipe
+        ? `${email}'s device will erase itself at its next sync.`
+        : `The wipe request for ${email}'s device is cancelled.`,
+    )
 
   const workers = team?.accounts.filter((row) => row.role === 'worker') ?? []
 
@@ -1108,6 +1391,9 @@ function ClinicSetup({ onSignOut, uid }: { onSignOut: () => void; uid: string })
             <span className={`chip chip--xs ${row.active ? 'chip--ok' : 'chip--warn'}`}>
               {row.active ? 'Active' : 'Switched off'}
             </span>
+            {row.role === 'worker' && row.wipePending && (
+              <span className="chip chip--xs chip--danger">Wipe pending</span>
+            )}
             {team.canManageAccess !== false && row.role === 'worker' && (
               <button
                 className="btn btn--outline"
@@ -1115,6 +1401,15 @@ function ClinicSetup({ onSignOut, uid }: { onSignOut: () => void; uid: string })
                 onClick={() => void switchAccount(row.email, !row.active)}
               >
                 {row.active ? 'Switch off' : 'Switch on'}
+              </button>
+            )}
+            {team.canManageAccess !== false && row.role === 'worker' && row.workerId && (
+              <button
+                className="btn btn--outline"
+                disabled={busy === row.email}
+                onClick={() => row.workerId && void requestWipe(row.workerId, row.email, !row.wipePending)}
+              >
+                {row.wipePending ? 'Cancel wipe' : 'Request wipe'}
               </button>
             )}
           </div>

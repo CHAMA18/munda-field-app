@@ -133,10 +133,112 @@
   color: var(--ink);
 }
 
+/* Desk widths keep the sections in a rail beside the queue; the handheld at
+   the gate keeps the drawer and the tab row. */
+.clinic-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.clinic-sidebar {
+  display: none;
+}
+
+.clinic-sidebar-label {
+  margin: 0 0 8px 10px;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.clinic-sidebar-nav {
+  display: grid;
+  gap: 2px;
+}
+
+.clinic-sidebar-link {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  text-align: left;
+  cursor: pointer;
+}
+
+.clinic-sidebar-link:hover {
+  background: rgba(36, 26, 18, 0.055);
+}
+
+.clinic-sidebar-link.on {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.clinic-sidebar-count {
+  display: grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  margin-left: auto;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: rgba(36, 26, 18, 0.08);
+  font-size: 9.5px;
+}
+
+.clinic-sidebar-link.on .clinic-sidebar-count {
+  background: rgba(255, 255, 255, 0.16);
+}
+
 .clinic-main {
   max-width: 1080px;
   margin: 0 auto;
   padding: 28px 20px calc(76px + env(safe-area-inset-bottom));
+}
+
+/* The rail is desk chrome, so it keys off data-device: the clinic's own phone
+   breakpoint still decides which layout a handheld gets. */
+@media (min-width: 780px) {
+  [data-device='web'] .clinic-body {
+    grid-template-columns: 208px minmax(0, 1fr);
+    gap: 12px;
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 20px 20px 0;
+    align-items: start;
+  }
+
+  [data-device='web'] .clinic-sidebar {
+    position: sticky;
+    top: 76px;
+    display: block;
+    padding: 14px 10px;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: var(--card);
+    box-shadow: var(--shadow-rail);
+  }
+
+  /* The rail carries the sections here; the row belongs to the handheld. */
+  [data-device='web'] .clinic .clinic-tabs {
+    display: none;
+  }
+
+  [data-device='web'] .clinic-main {
+    max-width: none;
+    margin: 0;
+    padding: 8px 0 calc(76px + env(safe-area-inset-bottom));
+  }
 }
 
 .clinic-intro {
@@ -290,6 +392,23 @@
 }
 
 .inbox-priority.now {
+  background: var(--clay-soft);
+  color: var(--clay-deep);
+}
+
+/* How long an unclaimed case has been waiting at the desk. Past the SLA it
+   turns into an overdue flag rather than a quieter version of the same pill. */
+.inbox-waiting {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(201, 162, 39, 0.16);
+  color: var(--ink-2);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.inbox-waiting.late {
   background: var(--clay-soft);
   color: var(--clay-deep);
 }
@@ -629,4 +748,64 @@ html[data-device='phone'] .inbox-editor-foot {
   html[data-device='phone'] .clinic-stats {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+
+/* Assistant proposals: a change drafted from the desk's conversation, waiting
+   for a person here to approve or reject it. Nothing is on the record yet. */
+.proposal-panel {
+  border-style: dashed;
+}
+
+.proposal-card {
+  display: grid;
+  gap: 0.55rem;
+  padding: 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--paper);
+}
+
+.proposal-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.7rem;
+  align-items: baseline;
+}
+
+.proposal-head strong {
+  font-size: 0.98rem;
+}
+
+.proposal-meta {
+  color: var(--ink-3);
+  font-size: 0.8rem;
+}
+
+.proposal-facts {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+}
+
+.proposal-facts dt {
+  color: var(--ink-3);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.proposal-facts dd {
+  margin: 0.15rem 0 0;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+
+.proposal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+html[data-device='phone'] .proposal-actions .btn {
+  flex: 1 1 100%;
 }

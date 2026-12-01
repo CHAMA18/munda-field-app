@@ -64,6 +64,14 @@ test('cold start with no network keeps the session, the fonts and the queue', as
   await signIn(page)
   await provision(page)
 
+  // The dev server's queue is shared by every spec in this run, so the proof
+  // below is "nothing new arrived", not "the queue was empty". Another spec's
+  // referral is part of the baseline.
+  const baselineQueue = (await (await request.get('/api/clinic/queue', {
+    headers: { authorization: `Bearer ${CLINIC_TOKEN}` },
+  })).json()) as { referrals: unknown[] }
+  const baseline = baselineQueue.referrals.length
+
   // Let the worker install, then one controlled reload so the module graph is
   // cached by the service worker rather than only by the HTTP cache.
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined))
@@ -144,7 +152,10 @@ test('cold start with no network keeps the session, the fonts and the queue', as
     headers: { authorization: `Bearer ${CLINIC_TOKEN}` },
   })
   expect(queueWhileOffline.ok()).toBe(true)
-  expect(((await queueWhileOffline.json()) as { referrals: unknown[] }).referrals).toHaveLength(0)
+  expect(
+    ((await queueWhileOffline.json()) as { referrals: unknown[] }).referrals,
+    'nothing should reach the clinic while the signal is gone',
+  ).toHaveLength(baseline)
 
   // ---- The signal comes back ----------------------------------------------
   await context.setOffline(false)
@@ -198,5 +209,5 @@ test('cold start with no network keeps the session, the fonts and the queue', as
   const queueAfterResend = (await (
     await request.get(queueUrl, { headers: { authorization: `Bearer ${CLINIC_TOKEN}` } })
   ).json()) as { referrals: { id: string }[] }
-  expect(queueAfterResend.referrals).toHaveLength(1)
+  expect(queueAfterResend.referrals, 'the resend must not add a row').toHaveLength(baseline + 1)
 })

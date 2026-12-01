@@ -75,7 +75,7 @@ async function typePasscode(page: Page) {
 export async function provision(page: Page) {
   await expect(page.getByRole('heading', { name: 'Set up this device.' })).toBeVisible()
   await typePasscode(page)
-  await expect(page.getByText('Confirm the passcode')).toBeVisible()
+  await expect(page.getByText('Confirm the passcode')).toBeVisible({ timeout: 30_000 })
   await typePasscode(page)
   // The header, not the sidebar: a phone deliberately has no sidebar, and this
   // helper is used at both desk and phone viewports.

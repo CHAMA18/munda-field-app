@@ -1,60 +1,29 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect } from '@playwright/test'
 import { provision, signIn, stubFirebase } from './support/field-sign-in'
+import { answerFor, emitNapster, fakeNapster, napsterSent } from './support/fake-napster'
 
 /**
- * Proves the draft-and-approve loop through the real chat component.
+ * Proves both tool paths through the real chat component.
  *
  * The worker signs in, opens Munda help, and starts a chat. Napster's socket is
  * replaced at the browser boundary by a fake that speaks the same event JSON, so
  * the test can deliver `function_implicitly_called` exactly as the platform does
  * and inspect what the app sends back. Everything between — the draft card, the
  * approval, the note write, the follow-up message — is the shipped code.
+ *
+ * Two calls go through it: a draft, which the device composes and saves only on
+ * approval, and a tool the district owns, which is posted to the executor and
+ * answered with the executor's own sentence.
  */
 
-declare global {
-  interface Window {
-    __napster?: unknown
-    __napsterSent?: unknown[]
-    __napsterEmit?: (payload: unknown) => void
-  }
-}
-
-async function fakeNapster(page: Page) {
-  await page.addInitScript(() => {
-    const Real = window.WebSocket
-    class FakeSocket {
-      static OPEN = 1
-      readyState = 1
-      private listeners: Record<string, Array<(event: { data: string }) => void>> = {}
-      constructor() {
-        window.__napster = this
-        window.__napsterSent = []
-        setTimeout(() => this.emit({ event: 'avatar_state_changed', data: { state: 'ready' } }), 60)
-      }
-      addEventListener(type: string, listener: (event: { data: string }) => void) {
-        ;(this.listeners[type] ??= []).push(listener)
-      }
-      emit(payload: unknown) {
-        for (const listener of this.listeners.message ?? []) listener({ data: JSON.stringify(payload) })
-      }
-      send(raw: string) {
-        window.__napsterSent?.push(JSON.parse(raw))
-      }
-      close() {
-        this.readyState = 3
-      }
-    }
-    function Patched(this: unknown, url: string | URL, protocols?: string | string[]) {
-      if (String(url).startsWith('ws://fake-napster')) return new FakeSocket() as unknown as WebSocket
-      return new Real(url, protocols)
-    }
-    Patched.prototype = Real.prototype
-    ;(Patched as unknown as { OPEN: number }).OPEN = 1
-    window.WebSocket = Patched as unknown as typeof WebSocket
-    window.__napsterEmit = (payload: unknown) =>
-      (window.__napster as unknown as { emit: (p: unknown) => void } | undefined)?.emit(payload)
-  })
-}
+/**
+ * The offline shell's service worker answers `/api` GETs itself (`public/sw.js`),
+ * and Playwright's routes never see a request a worker made. With it live, the
+ * `/api/assistant/status` stub below was bypassed, the real dev server answered
+ * `video: true`, and the launcher opened a video session instead of the chat
+ * button this spec clicks. Blocking the worker is what lets the stub win.
+ */
+test.use({ serviceWorkers: 'block' })
 
 test('a drafted visit note appears, saves on approval, and the agent replies', async ({ context, page }) => {
   await stubFirebase(context)
@@ -85,17 +54,15 @@ test('a drafted visit note appears, saves on approval, and the agent replies', a
   await expect(panel.getByText('Connected to Napster')).toBeVisible()
 
   // Napster delivers the call exactly as the platform does over the socket.
-  await page.evaluate(() =>
-    window.__napsterEmit?.({
-      event: 'function_implicitly_called',
-      data: {
-        item_id: 'item_1',
-        call_id: 'call_1',
-        name: 'draft_visit_note',
-        arguments: { reference: 'v1', note: 'Fever, given ORS.' },
-      },
-    }),
-  )
+  await emitNapster(page, {
+    event: 'function_implicitly_called',
+    data: {
+      item_id: 'item_1',
+      call_id: 'call_1',
+      name: 'draft_visit_note',
+      arguments: { reference: 'v1', note: 'Fever, given ORS.' },
+    },
+  })
 
   const draft = panel.locator('.assistant-chat-draft')
   await expect(draft).toBeVisible()
@@ -104,33 +71,54 @@ test('a drafted visit note appears, saves on approval, and the agent replies', a
   await expect(draft).toContainText('nothing is saved until you approve it')
 
   // The call was answered with an interim result, in the platform's shape.
-  const answered = await page.evaluate(() => window.__napsterSent ?? [])
-  const interim = answered.find((entry) => (entry as { type?: string }).type === 'send_function_output') as
-    | { data: { call_id: string; output: unknown } }
-    | undefined
-  expect(interim?.data.call_id).toBe('call_1')
+  await expect.poll(() => answerFor(page, 'call_1')).toContain('Awaiting the worker')
+  const interim = await answerFor(page, 'call_1')
   // A string, not an object: the platform hands an object to the model as "{}".
-  expect(typeof interim?.data.output).toBe('string')
-  expect(interim?.data.output).toContain('Awaiting the worker')
-  expect(interim?.data.output).toContain('Fever, given ORS.')
+  expect(typeof interim).toBe('string')
+  expect(interim).toContain('Fever, given ORS.')
+
+  // A tool this device does not answer goes to the district: the call is posted
+  // to the executor with its turn, and the sentence the executor returns is what
+  // the agent hears. The field role cannot call the desk's acknowledge tool, and
+  // only the district can say so — the device would have answered "There is no
+  // tool called acknowledge_referral.", which is the string this rules out.
+  const posted = page.waitForRequest((request) =>
+    request.method() === 'POST' && request.url().includes('/api/assistant/tools/acknowledge_referral'))
+  await emitNapster(page, {
+    event: 'function_implicitly_called',
+    data: {
+      item_id: 'item_2',
+      call_id: 'call_2',
+      name: 'acknowledge_referral',
+      arguments: { referralId: 'ref-1', note: 'Called the family' },
+    },
+  })
+  const request = await posted
+  const sentBody = request.postDataJSON() as { callId?: unknown; turnId?: unknown; arguments?: unknown }
+  expect(sentBody.callId).toBe('call_2')
+  expect(sentBody.arguments).toEqual({ referralId: 'ref-1', note: 'Called the family' })
+  expect(typeof sentBody.turnId).toBe('string')
+  expect(request.headers().authorization).toMatch(/^Bearer \S+/)
+
+  // The executor's answer, not the device's: read it off the socket it answered.
+  await expect.poll(() => answerFor(page, 'call_2'))
+    .toBe('The worker role cannot call acknowledge_referral.')
 
   await draft.getByRole('button', { name: 'Save to visit' }).click()
   await expect(draft).toHaveCount(0)
 
-  const afterSave = await page.evaluate(() => window.__napsterSent ?? [])
+  const afterSave = await napsterSent(page)
   const told = afterSave
-    .filter((entry) => (entry as { type?: string }).type === 'send_message')
-    .map((entry) => (entry as { data: { text: string } }).data.text)
+    .filter((entry) => entry.type === 'send_message')
+    .map((entry) => String(entry.data?.text ?? ''))
   expect(told.join(' ')).toContain('approved')
   expect(told.join(' ')).toContain('Fever, given ORS.')
 
   // The agent's reply to the approval lands in the conversation.
-  await page.evaluate(() =>
-    window.__napsterEmit?.({
-      event: 'message_received',
-      data: { message: { role: 'assistant', action: 'completed', item_id: 'm2', content: 'Saved to the visit.' } },
-    }),
-  )
+  await emitNapster(page, {
+    event: 'message_received',
+    data: { message: { role: 'assistant', action: 'completed', item_id: 'm2', content: 'Saved to the visit.' } },
+  })
   await expect(panel.locator('.assistant-chat-log')).toContainText('Saved to the visit.')
 
   // Close the panel and read the record the save wrote.

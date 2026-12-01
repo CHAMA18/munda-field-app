@@ -9,11 +9,14 @@ import { AssistantVideo } from './AssistantVideo'
 import type { AssistantBrief } from '../lib/assistantBrief'
 import {
   appendNote,
+  isDraftTool,
   planToolCall,
   readToolCall,
   visitFor,
   type AssistDraft,
+  type AssistantToolCall,
 } from '../lib/assistantTools'
+import { runDistrictTool } from '../lib/assistantToolBridge'
 import { useApp } from '../store'
 import { LATEST_PACK } from '../data/protocol'
 import './assistant-chat.css'
@@ -35,7 +38,7 @@ const fallbackBySurface = {
   admin: { text: 'Use People for account access and Clinics for activity. Contact your Munda deployment administrator for help setting up chat.', label: 'Review staff access' },
 }
 
-type Session = { request: AbortController; turn: number; socket?: WebSocket; timer?: number; waiting?: boolean }
+type Session = { id: string; request: AbortController; turn: number; socket?: WebSocket; timer?: number; waiting?: boolean }
 type NapsterEvent = {
   event?: string
   data?: {
@@ -48,6 +51,17 @@ function closeSession(session: Session) {
   session.request.abort()
   window.clearTimeout(session.timer)
   session.socket?.close()
+}
+
+/**
+ * The tools this device answers itself.
+ *
+ * A draft never leaves the vault, and the round here is the copy the worker is
+ * working from — including a visit finished a minute ago that the district has
+ * not been told about yet. Everything else is answered by the district.
+ */
+function answeredOnDevice(name: string): boolean {
+  return isDraftTool(name) || name === 'list_today_visits'
 }
 
 function subscribeToSignal(listener: () => void) {
@@ -165,6 +179,61 @@ export function AssistantChat({ surface, uid, onOpenFallback, onDenied, startWit
     session.socket.send(JSON.stringify({ type: 'send_function_output', data: { call_id: callId, output, delay: false } }))
   }
 
+  /**
+   * Answers a call where its data lives.
+   *
+   * The round and the drafts are on this device; every other tool runs on the
+   * district, which is the only place a tool is executed, and the sentence it
+   * answers with is passed to the agent as it came.
+   */
+  async function handleToolCall(session: Session, call: AssistantToolCall) {
+    if (answeredOnDevice(call.name)) return answerOnDevice(session, call)
+    const token = uid ? await currentIdToken(uid).catch(() => null) : null
+    if (current.current !== session) return
+    if (!token) {
+      answerTool(
+        session,
+        call.callId,
+        'The district needs a fresh sign-in before it can run that. Ask the worker to sign in again.',
+      )
+      return
+    }
+    // The district counts calls per turn, so the session names each one: a fresh
+    // session id keeps two chats from sharing a budget, and the turn number moves
+    // on with every message the worker sends.
+    const turnId = `${session.id}:${session.turn}`
+    const run = await runDistrictTool(call, token, turnId, session.request.signal).catch(() => null)
+    if (current.current !== session) return
+    answerTool(
+      session,
+      call.callId,
+      run?.kind === 'answer'
+        ? run.output
+        : `The district could not be reached, so ${call.name} did not run. Ask the worker to try again in a moment.`,
+    )
+  }
+
+  /** The round and the drafts, answered from the vault on this device. */
+  function answerOnDevice(session: Session, call: AssistantToolCall) {
+    // Everything a draft needs is already here: the round, the visits and the
+    // visit note. The agent only ever receives the de-identified reference it
+    // is talking about.
+    const state = useApp.getState()
+    const plan = planToolCall(call, state.households, state.schedule, state.visits)
+    if (plan.kind === 'context') {
+      const rows = plan.rows.length
+        ? plan.rows.map((row) => `${row.reference}: ${row.village}, ${row.reason}, ${row.done ? 'done' : 'not done'}`).join('; ')
+        : 'No visits are on the round today.'
+      answerTool(session, call.callId, `Today's round — ${rows}. Names stay on the worker's device, so refer to homes by reference.`)
+    } else if (plan.kind === 'error') {
+      answerTool(session, call.callId, plan.message)
+    } else {
+      setDraft(plan.draft)
+      const label = plan.draft.kind === 'follow-up' ? 'Follow-up' : 'Visit note'
+      answerTool(session, call.callId, `${label} drafted for ${plan.draft.reference}: "${plan.draft.text}". Awaiting the worker's approval — it is not saved yet, so say it is a draft.`)
+    }
+  }
+
   /** Tells the agent what the worker did with a draft, and waits for its reply. */
   function tellAgent(session: Session, text: string) {
     if (session.socket?.readyState !== WebSocket.OPEN) return
@@ -186,23 +255,7 @@ export function AssistantChat({ surface, uid, onOpenFallback, onDenied, startWit
     }
     const call = readToolCall(payload)
     if (call) {
-      // Everything a tool needs is already on this device: the round, the
-      // visits and the visit note. The agent only ever receives the
-      // de-identified reference it is talking about.
-      const state = useApp.getState()
-      const plan = planToolCall(call, state.households, state.schedule, state.visits)
-      if (plan.kind === 'context') {
-        const rows = plan.rows.length
-          ? plan.rows.map((row) => `${row.reference}: ${row.village}, ${row.reason}, ${row.done ? 'done' : 'not done'}`).join('; ')
-          : 'No visits are on the round today.'
-        answerTool(session, call.callId, `Today's round — ${rows}. Names stay on the worker's device, so refer to homes by reference.`)
-      } else if (plan.kind === 'error') {
-        answerTool(session, call.callId, plan.message)
-      } else {
-        setDraft(plan.draft)
-        const label = plan.draft.kind === 'follow-up' ? 'Follow-up' : 'Visit note'
-        answerTool(session, call.callId, `${label} drafted for ${plan.draft.reference}: "${plan.draft.text}". Awaiting the worker's approval — it is not saved yet, so say it is a draft.`)
-      }
+      void handleToolCall(session, call)
       return
     }
     if (payload?.event === 'function_call_timeout') {
@@ -284,7 +337,7 @@ export function AssistantChat({ surface, uid, onOpenFallback, onDenied, startWit
 
   async function start() {
     if (current.current || !uid || !canStart) return
-    const session: Session = { request: new AbortController(), turn: 0 }
+    const session: Session = { id: crypto.randomUUID(), request: new AbortController(), turn: 0 }
     current.current = session
     setStatus('connecting')
     setMessages([])

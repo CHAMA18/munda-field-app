@@ -131,6 +131,7 @@ dl {
   flex-direction: column;
   gap: 20px;
   padding: 30px 20px 24px;
+  box-shadow: var(--shadow-rail);
 }
 
 .side-brand {

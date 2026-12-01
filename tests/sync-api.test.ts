@@ -164,6 +164,63 @@ describe('idempotent sync', () => {
     const response = await post({ workerId: 'chw-014' })
     expect(response.status).toBe(400)
   })
+
+  test('the same id twice in one batch is stored once', async () => {
+    const id = `ref-${uid()}`
+    const response = await json(await post(batch({ referrals: [referral(id), referral(id)] })))
+    expect(response.referrals.map((row: { status: string }) => row.status)).toEqual([
+      'accepted',
+      'duplicate',
+    ])
+
+    const visitId = `visit-${uid()}`
+    const visit = {
+      id: visitId,
+      householdId: 'H-147',
+      householdLabel: 'Baby of Grace Sibanda',
+      village: 'Chikwanda',
+      reason: 'growth',
+      completedAt: '2026-11-26T08:21:00.000Z',
+      answers: { ageMonths: 3 },
+      guidance: ['ch-routine'],
+      summary: 'Growth monitoring visit.',
+    }
+    const visits = await json(await post(batch({ visits: [visit, visit] })))
+    expect(visits.visitsAccepted).toBe(1)
+    expect(visits.visits.map((row: { status: string }) => row.status)).toEqual([
+      'accepted',
+      'duplicate',
+    ])
+  })
+
+  test('another worker cannot claim an item id that is already on file', async () => {
+    const id = `ref-${uid()}`
+    const first = await json(await post(batch({ referrals: [referral(id)] })))
+    expect(first.referrals[0].status).toBe('accepted')
+
+    const otherEnv = {
+      ...TEST_ENV,
+      MUNDA_ROSTER: JSON.stringify({
+        [TEST_WORKER_EMAIL]: { role: 'worker', workerId: 'chw-test', clinicId: 'clinic-test', clinicName: 'Test Clinic', district: 'Test District', name: 'Test Worker' },
+        'other@munda.test': { role: 'worker', workerId: 'chw-other', clinicId: 'clinic-test', clinicName: 'Test Clinic', district: 'Test District', name: 'Other Worker' },
+      }),
+    }
+    const otherApp = createApp(async (token) =>
+      (token === 'other-token' ? { uid: 'uid-other', email: 'other@munda.test' } : FIELD),
+    )
+    const response = await json(
+      await otherApp.fetch(
+        new Request('http://local.test/api/sync', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', authorization: 'Bearer other-token' },
+          body: JSON.stringify(batch({ referrals: [referral(id)] })),
+        }),
+        otherEnv,
+      ),
+    )
+    expect(response.referrals[0].status).toBe('rejected')
+    expect(response.referrals[0].reason).toContain('already in use')
+  })
 })
 
 describe('a visit for a household that was not on the round', () => {

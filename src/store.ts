@@ -41,7 +41,7 @@ import type {
   VisitRecord,
   Worker,
 } from './types'
-import { DistrictRequestError, syncRequest, type SyncResponse } from './lib/client'
+import { DistrictRequestError, isSessionExpired, syncRequest, type SyncResponse } from './lib/client'
 import { aiEnabled, aiSecondOpinion } from './lib/ai'
 import { remoteProtocolVersion } from './lib/remoteConfig'
 import { buildSyncPayload } from './lib/payload'
@@ -53,6 +53,8 @@ import { readReviewedPacks, reviewedLocale } from './lib/packReview'
 import { readThemePreference, type Theme } from './lib/theme'
 
 export const STORAGE_KEY = 'munda-field-v1'
+/** Set by a deliberate sign-out, so the demo device does not reopen itself. */
+export const SIGNED_OUT_KEY = 'munda:signed-out'
 
 /**
  * The field passcode. It is not the account: identity comes from the Firebase
@@ -87,6 +89,33 @@ export interface SignInResult {
   /** True when this passcode also created the device's key and pulled a fresh round. */
   provisioned: boolean
   reason?: 'bad-pin' | 'unreadable' | 'access'
+}
+
+/**
+ * Has the clinic marked this device lost? The district answers from the flag
+ * it holds; a failed check never wipes, so a bad signal cannot erase a phone
+ * on its own. When the flag is confirmed the device acknowledges first, so
+ * the next device this worker signs in on is not wiped in its turn.
+ */
+async function checkDeviceWipe(token: string): Promise<boolean> {
+  try {
+    const status = await syncRequest<{ wipePending: boolean }>(
+      districtUrl('/api/device/wipe'),
+      { headers: { authorization: `Bearer ${token}` } },
+    )
+    if (!status.wipePending) return false
+    try {
+      await syncRequest(districtUrl('/api/device/wipe-ack'), {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}` },
+      })
+    } catch {
+      // The wipe still happens; the clinic can clear the flag by hand.
+    }
+    return true
+  } catch {
+    return false
+  }
 }
 
 const now = () => new Date().toISOString()
@@ -143,7 +172,8 @@ interface AppState {
   signIn: (pin: string, user: SignedInUser, access: WorkerAccess | null, languageChoice?: Locale) => Promise<SignInResult>
   /** Wipes the local vault and reloads into a fresh device. */
   resetDevice: () => void
-  wipeDevice: () => Promise<void>
+  /** Erases the encrypted record and reloads. `force` bypasses the syncing guard — used by a remote wipe mid-sync. */
+  wipeDevice: (force?: boolean) => Promise<void>
   lockDevice: () => void
   /** Re-keys the device's record. Returns a message the profile can show. */
   changePasscode: (currentPin: string, nextPin: string) => Promise<{ ok: boolean; message?: string }>
@@ -331,8 +361,8 @@ export const useApp = create<AppState>()(
         return { ok: true, provisioned }
       },
 
-      wipeDevice: async () => {
-        if (get().syncing) {
+      wipeDevice: async (force = false) => {
+        if (!force && get().syncing) {
           get().showToast('Wait for the current sync to finish before wiping.', 'warn')
           return
         }
@@ -376,6 +406,14 @@ export const useApp = create<AppState>()(
 
       signOut: () => {
         set({ session: null })
+        // The demo device signs itself back in on load. A tab that signed out on
+        // purpose has to be able to stay on the sign-in screen, so it records the
+        // choice; the next successful sign-in clears it.
+        try {
+          window.sessionStorage.setItem(SIGNED_OUT_KEY, '1')
+        } catch {
+          // Storage blocked: the demo still opens, the screen just cannot stay put.
+        }
         // Drop the key too: from here the device holds ciphertext only.
         window.setTimeout(lockVault, 0)
         // Identity ends with the session; local records stay encrypted until the
@@ -665,6 +703,12 @@ export const useApp = create<AppState>()(
         try {
           const token = await authorisedToken(owner)
 
+          // A lost device erases itself before it pulls anything else.
+          if (await checkDeviceWipe(token)) {
+            await get().wipeDevice(true)
+            return
+          }
+
           const schedule = await syncRequest<{
             worker: Worker
             households: Household[]
@@ -751,6 +795,10 @@ export const useApp = create<AppState>()(
           }))
           get().showToast(detail, 'warn')
           if (error instanceof DistrictRequestError && error.status === 403) get().lockDevice()
+          // A refused token is not a dropped connection: work queued here is
+          // safe on the device, but nothing moves until the worker signs in
+          // again, so end the session and go back to the sign-in screen.
+          if (isSessionExpired(error)) get().signOut()
         } finally {
           set({ syncing: false })
         }
@@ -782,6 +830,18 @@ export const useApp = create<AppState>()(
             referrals: current.referrals.filter(referralPending),
             escalations: current.escalations.filter(escalationPending),
           }
+        }
+
+        // A new sync with signal is also a new contact: if the clinic has
+        // marked this device lost, it erases itself instead of queuing work.
+        try {
+          const earlyToken = await authorisedToken(owner)
+          if (await checkDeviceWipe(earlyToken)) {
+            await get().wipeDevice(true)
+            return
+          }
+        } catch {
+          // Token trouble is handled by the sync below.
         }
 
         const opening = pendingNow()
@@ -1032,6 +1092,9 @@ export const useApp = create<AppState>()(
                 ].slice(0, 40),
               }))
               if (error instanceof DistrictRequestError && error.status === 403) get().lockDevice()
+              // Same rule as the morning sync: a 401 needs a fresh sign-in,
+              // not another retry, so stop the session instead of looping.
+              if (isSessionExpired(error)) get().signOut()
               break
             }
           }

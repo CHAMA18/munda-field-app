@@ -61,6 +61,28 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
       required: ['reference', 'when'],
     },
   },
+  {
+    name: 'list_open_referrals',
+    description: 'List the referrals still open in the clinic queue, by reference, stage, urgency, village and age.',
+    prompt: 'Call this from the clinic desk before discussing the queue, and whenever the nurse asks what is waiting. Each row carries the queue\'s own id, the stage (new, claimed or acknowledged), the urgency, the village and how long it has waited; a referral stays open until the woman arrives. Rows never contain a patient name, so talk about a referral by its id and village, and use that id when calling acknowledge_referral.',
+    parameters: { type: 'object', properties: {}, required: [] },
+  },
+  {
+    name: 'acknowledge_referral',
+    description: 'Propose acknowledging a referral in the clinic queue, with the note that goes on the record.',
+    prompt: 'Call this only from the clinic desk, when the nurse asks you to acknowledge a referral. Use the referral id exactly as it appears in the queue, such as ref-1234, and the note in the nurse\'s own words — say what the clinic will do, in one or two sentences, and never add a finding, a dose or a date they did not say. The call files a proposal: nothing is on the record until the nurse approves it in the desk\'s assistant panel. Tell them it is ready to approve, and never say it is saved.',
+    parameters: {
+      type: 'object',
+      properties: {
+        referralId: { type: 'string', description: 'The referral id from the clinic queue, such as ref-1234' },
+        note: {
+          type: 'string',
+          description: 'The acknowledgement note, in the nurse\'s words, one or two sentences',
+        },
+      },
+      required: ['referralId', 'note'],
+    },
+  },
 ]
 
 export class ToolError extends Error {}

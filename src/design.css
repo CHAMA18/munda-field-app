@@ -1,0 +1,519 @@
+/* ---------------------------------------------------------------
+   Munda — interface v2
+   Warm clinical editorial: paper you can almost feel, ink that
+   holds its edge, and chrome that floats instead of sitting.
+
+   This layer sits after each surface's own stylesheet. It changes
+   colour, depth, radius and rhythm only — never layout or the
+   things a test can hold on to. Everything here is token-driven so
+   the dark theme keeps working without a second copy of the design.
+---------------------------------------------------------------- */
+
+:root {
+  /* --- palette: the paper got warmer, the ink got deeper --- */
+  --paper: #faf3e7;
+  --paper-deep: #f2e7d4;
+  --card: #fffdf9;
+  --ink: #1c140e;
+  --ink-2: #42322a;
+  --ink-3: #6d5c4b;
+  --line: rgba(28, 20, 14, 0.09);
+  --line-strong: rgba(28, 20, 14, 0.17);
+  --ink-faint: rgba(28, 20, 14, 0.28);
+
+  --clay: #ab4227;
+  --clay-solid: #a83d24;
+  --clay-deep: #8a3018;
+  --clay-soft: #f8e4da;
+  --leaf: #2c6a4b;
+  --leaf-soft: #e2efe5;
+  --sky: #27587f;
+  --sky-soft: #dfeaf3;
+  --amber: #9d610d;
+  --amber-soft: #f7ead1;
+
+  /* --- depth: three steps, each one a real light source --- */
+  --elev-1: 0 1px 1px rgba(28, 20, 14, 0.04), 0 2px 6px -2px rgba(28, 20, 14, 0.08);
+  --elev-2: 0 1px 2px rgba(28, 20, 14, 0.04), 0 14px 30px -20px rgba(28, 20, 14, 0.35);
+  --elev-3: 0 2px 4px rgba(28, 20, 14, 0.05), 0 30px 60px -32px rgba(28, 20, 14, 0.45);
+  --inset-hi: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+
+  /* --- shape --- */
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 20px;
+  --r-xl: 28px;
+
+  /* --- motion --- */
+  --ease-out: cubic-bezier(0.22, 0.8, 0.28, 1);
+  --fast: 140ms;
+
+  /* --- surfaces --- */
+  --canvas:
+    radial-gradient(1100px 520px at 18% -12%, #fffdf8 0%, rgba(255, 253, 248, 0) 62%),
+    radial-gradient(900px 480px at 100% 0%, rgba(171, 66, 39, 0.05) 0%, rgba(171, 66, 39, 0) 60%),
+    linear-gradient(180deg, #fbf5ea 0%, #f7eddd 55%, #f3e7d4 100%);
+  --surface-raised: linear-gradient(180deg, var(--card) 0%, #fffcf5 100%);
+  --chrome: color-mix(in srgb, var(--paper) 76%, transparent);
+  --side-bg: linear-gradient(180deg, #fbf4e7 0%, #f5ead8 100%);
+}
+
+[data-theme='dark'] {
+  --paper: #12100c;
+  --paper-deep: #1b1711;
+  --card: #201b15;
+  --ink: #f8f1e5;
+  --ink-2: #dbcebb;
+  --ink-3: #a8967f;
+  --line: rgba(248, 241, 229, 0.1);
+  --line-strong: rgba(248, 241, 229, 0.2);
+  --ink-faint: rgba(248, 241, 229, 0.32);
+
+  --clay: #ed9f81;
+  --clay-solid: #b4482c;
+  --clay-deep: #f2b9a3;
+  --clay-soft: rgba(237, 159, 129, 0.16);
+  --leaf: #93c4a5;
+  --leaf-soft: rgba(122, 176, 142, 0.18);
+  --sky: #9dc1de;
+  --sky-soft: rgba(120, 160, 200, 0.18);
+  --amber: #e2b473;
+  --amber-soft: rgba(206, 153, 74, 0.18);
+
+  --elev-1: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --elev-2: 0 2px 6px rgba(0, 0, 0, 0.4), 0 18px 34px -22px rgba(0, 0, 0, 0.9);
+  --elev-3: 0 4px 10px rgba(0, 0, 0, 0.45), 0 34px 64px -34px rgba(0, 0, 0, 1);
+  --inset-hi: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+
+  --canvas:
+    radial-gradient(1000px 520px at 16% -12%, rgba(255, 246, 232, 0.05) 0%, rgba(255, 246, 232, 0) 62%),
+    radial-gradient(900px 480px at 100% 0%, rgba(237, 159, 129, 0.06) 0%, rgba(237, 159, 129, 0) 60%),
+    linear-gradient(180deg, #14110d 0%, #12100c 60%, #100e0a 100%);
+  --surface-raised: linear-gradient(180deg, #221d17 0%, #1d1813 100%);
+  --chrome: color-mix(in srgb, var(--paper) 72%, transparent);
+  --side-bg: linear-gradient(180deg, #1b1711 0%, #14110c 100%);
+}
+
+/* ---------------- canvas & type ---------------- */
+
+html {
+  background: var(--canvas);
+  background-attachment: fixed;
+}
+
+body {
+  font-feature-settings: 'ss01' 1, 'cv01' 1;
+}
+
+h1,
+h2 {
+  letter-spacing: -0.032em;
+}
+
+.clinic-intro h1 {
+  font-size: clamp(32px, 3.4vw, 44px);
+  font-weight: 720;
+  line-height: 1.02;
+  letter-spacing: -0.038em;
+}
+
+.clinic-lede {
+  color: var(--ink-2);
+  max-width: 62ch;
+}
+
+/* The desk opens on a statement, not on loose type: the heading, the one
+   sentence that explains the queue, and the refresh live on their own panel. */
+.clinic-intro {
+  position: relative;
+  overflow: hidden;
+  padding: 24px 26px 26px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background:
+    radial-gradient(640px 260px at 104% -30%, color-mix(in srgb, var(--clay) 9%, transparent) 0%, transparent 72%),
+    radial-gradient(420px 200px at -10% 130%, color-mix(in srgb, var(--leaf) 7%, transparent) 0%, transparent 70%),
+    var(--surface-raised);
+  box-shadow: var(--inset-hi), var(--elev-2);
+}
+
+.clinic-intro h1 {
+  margin-block: 6px 10px;
+}
+
+.clinic-intro .clinic-refresh {
+  align-self: flex-start;
+}
+
+/* ---------------- the card language ---------------- */
+
+.card,
+.inbox-card,
+.clinic-panel,
+.clinic-stats > div,
+.admin-stat,
+.admin-section,
+.assistant-chat,
+.proposal-card {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-raised);
+  box-shadow: var(--inset-hi), var(--elev-2);
+}
+
+.card,
+.inbox-card,
+.clinic-panel {
+  border-radius: var(--r-lg);
+}
+
+.admin-stat,
+.clinic-stats > div {
+  transition:
+    transform var(--fast) var(--ease-out),
+    box-shadow var(--fast) var(--ease-out),
+    border-color var(--fast) var(--ease-out);
+}
+
+.admin-stat:hover,
+.clinic-stats > div:hover {
+  transform: translateY(-2px);
+  border-color: var(--line-strong);
+  box-shadow: var(--inset-hi), var(--elev-3);
+}
+
+.clinic-stats > div {
+  padding: 15px 16px 14px;
+  border-radius: var(--r-md);
+}
+
+.clinic-stats strong {
+  font-size: 30px;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.clinic-stats span {
+  margin-top: 7px;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+
+.admin-stat {
+  min-height: 96px;
+  border-radius: var(--r-md);
+}
+
+.admin-section {
+  border-radius: var(--r-lg);
+}
+
+/* ---------------- chrome: the bars that float ---------------- */
+
+.admin-topbar,
+.app-header {
+  background: var(--chrome);
+  backdrop-filter: blur(18px) saturate(1.6);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  border-bottom: 1px solid var(--line);
+  box-shadow: 0 12px 28px -26px rgba(28, 20, 14, 0.6);
+}
+
+.admin-topbar {
+  background: color-mix(in srgb, var(--card) 82%, transparent);
+}
+
+/* The clinic desk carries one band of ink across the top: it is the
+   surface's signature, and it echoes the ink pills the desk already uses. */
+:root {
+  --topbar-bg: #1c140e;
+  --topbar-ink: #f8f1e5;
+  --topbar-line: rgba(248, 241, 229, 0.14);
+  --topbar-soft: rgba(248, 241, 229, 0.08);
+}
+
+[data-theme='dark'] {
+  --topbar-bg: #241e17;
+  --topbar-ink: #f8f1e5;
+  --topbar-line: rgba(248, 241, 229, 0.12);
+  --topbar-soft: rgba(248, 241, 229, 0.07);
+}
+
+.clinic-top {
+  background: var(--topbar-bg);
+  color: var(--topbar-ink);
+  border-bottom: 1px solid var(--topbar-line);
+  box-shadow: 0 22px 44px -38px rgba(0, 0, 0, 0.9);
+}
+
+.clinic-top .clinic-brand strong,
+.clinic-top .clinic-nurse {
+  color: var(--topbar-ink);
+}
+
+.clinic-top .clinic-brand em,
+.clinic-top .clinic-place {
+  color: color-mix(in srgb, var(--topbar-ink) 58%, transparent);
+}
+
+.clinic-top .clinic-mark {
+  background: var(--topbar-soft);
+  color: var(--topbar-ink);
+}
+
+.clinic-top .clinic-link,
+.clinic-top .clinic-link--button {
+  border-color: var(--topbar-line);
+  background: var(--topbar-soft);
+  color: var(--topbar-ink);
+}
+
+.clinic-top .clinic-link:hover,
+.clinic-top .clinic-link--button:hover {
+  background: color-mix(in srgb, var(--topbar-ink) 16%, transparent);
+  color: #fffdf8;
+}
+
+.clinic-top .language-picker {
+  border-color: var(--topbar-line);
+  background: var(--topbar-soft);
+  color: var(--topbar-ink);
+}
+
+.clinic-top .language-picker option {
+  color: #1c140e;
+  background: #fffdf9;
+}
+
+/* Metric cards carry a colour spine: five numbers that read as five
+   different queues instead of one undifferentiated row. */
+.clinic-stats > div {
+  position: relative;
+  overflow: hidden;
+}
+
+.clinic-stats > div::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: var(--accent, var(--line-strong));
+}
+
+.clinic-stats > div:nth-child(1) { --accent: var(--clay); }
+.clinic-stats > div:nth-child(2) { --accent: var(--amber); }
+.clinic-stats > div:nth-child(3) { --accent: var(--sky); }
+.clinic-stats > div:nth-child(4) { --accent: var(--leaf); }
+.clinic-stats > div:nth-child(5) { --accent: var(--ink-3); }
+
+.clinic-link {
+  border-radius: 999px;
+  border-color: var(--line-strong);
+  background: color-mix(in srgb, var(--card) 70%, transparent);
+  padding: 7px 13px;
+  transition:
+    background var(--fast) var(--ease-out),
+    border-color var(--fast) var(--ease-out),
+    transform var(--fast) var(--ease-out);
+}
+
+.clinic-link:hover {
+  background: var(--card);
+  transform: translateY(-1px);
+}
+
+/* ---------------- the two rails ---------------- */
+
+.clinic-sidebar {
+  border-radius: var(--r-lg);
+  border: 1px solid var(--line);
+  background: var(--surface-raised);
+  box-shadow: var(--inset-hi), var(--elev-2);
+  padding: 16px 12px;
+}
+
+.clinic-sidebar-label {
+  margin-left: 12px;
+  letter-spacing: 0.14em;
+}
+
+.clinic-sidebar-link {
+  min-height: 38px;
+  border-radius: var(--r-sm);
+  font-size: 12px;
+  transition:
+    background var(--fast) var(--ease-out),
+    color var(--fast) var(--ease-out);
+}
+
+.clinic-sidebar-link:hover {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
+.clinic-sidebar-link.on {
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: var(--elev-1);
+}
+
+.admin-rail {
+  background: linear-gradient(180deg, var(--card) 0%, color-mix(in srgb, var(--card) 88%, var(--paper-deep)) 100%);
+  border-right: 1px solid var(--line);
+  box-shadow: var(--shadow-rail);
+}
+
+.admin-stat strong {
+  font-size: 34px;
+  letter-spacing: -0.05em;
+}
+
+.admin-stat-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+}
+
+.admin-section-head h2 {
+  letter-spacing: -0.025em;
+}
+
+.admin-rail nav button {
+  border-radius: var(--r-sm);
+  transition:
+    background var(--fast) var(--ease-out),
+    color var(--fast) var(--ease-out),
+    transform var(--fast) var(--ease-out);
+}
+
+.admin-rail nav button:hover {
+  transform: translateX(2px);
+}
+
+.admin-rail nav button[aria-current='page'] {
+  background: var(--ink);
+  color: var(--paper);
+  border-color: transparent;
+  box-shadow: var(--elev-1);
+}
+
+.side {
+  border-right: 1px solid var(--line);
+}
+
+.side-link {
+  border-radius: var(--r-sm);
+  transition:
+    background var(--fast) var(--ease-out),
+    color var(--fast) var(--ease-out);
+}
+
+.side-link:hover {
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+
+.side-link--on,
+.side-link.on,
+.side-link[aria-current='page'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+/* ---------------- buttons with weight ---------------- */
+
+.btn {
+  border-radius: var(--r-sm);
+  transition:
+    transform var(--fast) var(--ease-out),
+    box-shadow var(--fast) var(--ease-out),
+    background var(--fast) var(--ease-out),
+    border-color var(--fast) var(--ease-out);
+}
+
+.btn--primary,
+.btn--clay,
+.btn--danger {
+  box-shadow: var(--elev-1);
+}
+
+.btn--primary:hover:not(:disabled),
+.btn--clay:hover:not(:disabled),
+.btn--danger:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: var(--elev-2);
+}
+
+.btn--outline {
+  background: var(--card);
+  border-color: var(--line-strong);
+  box-shadow: var(--inset-hi), var(--elev-1);
+}
+
+.btn--outline:hover:not(:disabled) {
+  background: var(--surface-raised);
+  border-color: var(--ink-faint);
+  transform: translateY(-1px);
+}
+
+/* ---------------- empty states that feel intentional ---------------- */
+
+.clinic-empty {
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background:
+    radial-gradient(420px 200px at 50% 0%, color-mix(in srgb, var(--leaf) 8%, transparent) 0%, transparent 70%),
+    color-mix(in srgb, var(--card) 55%, transparent);
+  padding: 52px 24px;
+}
+
+.clinic-empty svg {
+  width: 34px;
+  height: 34px;
+  padding: 8px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--leaf) 12%, transparent);
+  color: var(--leaf);
+  box-sizing: content-box;
+}
+
+.clinic-empty strong {
+  font-size: 14px;
+  letter-spacing: -0.01em;
+}
+
+/* ---------------- the tab bar ---------------- */
+
+.tabbar {
+  background: color-mix(in srgb, var(--paper) 82%, transparent);
+  backdrop-filter: blur(20px) saturate(1.5);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5);
+  border-top: 1px solid var(--line);
+}
+
+/* ---------------- focus, everywhere ---------------- */
+
+:focus-visible {
+  outline: 2px solid var(--clay);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline-offset: 1px;
+}
+
+/* ---------------- reduced motion ---------------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-stat:hover,
+  .clinic-stats > div:hover,
+  .btn:hover:not(:disabled),
+  .clinic-link:hover,
+  .admin-rail nav button:hover {
+    transform: none;
+  }
+}
