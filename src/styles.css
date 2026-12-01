@@ -521,9 +521,14 @@ dl {
 /* ---------------- header ---------------- */
 
 .app-header {
+  /* The field appbar: whatever the tab, this bar stays put. */
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  min-height: var(--appbar-h);
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
   padding: 20px 18px 14px;
 }
@@ -1292,9 +1297,13 @@ dl {
 }
 
 .sheet-head {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  min-height: var(--appbar-h);
   display: flex;
   gap: 10px;
-  align-items: flex-start;
+  align-items: center;
   padding: calc(14px + env(safe-area-inset-top)) 14px 12px;
   border-bottom: 1px solid var(--line);
   background: var(--paper);

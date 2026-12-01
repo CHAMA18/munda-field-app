@@ -229,6 +229,8 @@ h2 {
 /* The clinic desk carries one band of ink across the top: it is the
    surface's signature, and it echoes the ink pills the desk already uses. */
 :root {
+  /* One shared bar height for every portal's top appbar. */
+  --appbar-h: 64px;
   --topbar-bg: #1c140e;
   --topbar-ink: #f8f1e5;
   --topbar-line: rgba(248, 241, 229, 0.14);

@@ -42,7 +42,7 @@ h1, h2, p, dl, dd { margin: 0; }
 .admin-rail-account .admin-icon-button { color: var(--ink-2); }
 
 .admin-body { min-width: 0; }
-.admin-topbar { min-height: 67px; padding: 0 clamp(20px, 3.2vw, 47px); display: flex; align-items: center; justify-content: space-between; gap: 14px; background: var(--card); border-bottom: 1px solid var(--line); }
+.admin-topbar { position: sticky; top: 0; z-index: 20; min-height: var(--appbar-h); padding: 0 clamp(20px, 3.2vw, 47px); display: flex; align-items: center; justify-content: space-between; gap: 14px; background: var(--card); border-bottom: 1px solid var(--line); }
 .admin-breadcrumb { display: flex; align-items: center; gap: 9px; font-weight: 750; }
 .admin-breadcrumb svg { color: var(--ink-3); }
 .admin-top-tools { display: flex; align-items: center; gap: 9px; }
