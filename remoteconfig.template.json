@@ -2,8 +2,7 @@
   "conditions": [
     {
       "name": "always",
-      "expression": "true",
-      "tag": "default"
+      "expression": "true"
     }
   ],
   "parameters": {
