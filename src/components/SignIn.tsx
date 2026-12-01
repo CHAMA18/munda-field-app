@@ -3,6 +3,7 @@ import { SIGNED_OUT_KEY, STORAGE_KEY, useApp } from '../store'
 import { vaultExists } from '../lib/vault'
 import { useDistrictRole } from '../lib/access'
 import { getDemoSignIn, readSignInFields } from '../lib/credentials'
+import { clearSignOutMark, countsAsSignIn, signedOutOnPurpose } from '../lib/demoSession'
 import { t, type Locale } from '../lib/i18n'
 import { isNativeApp } from '../lib/native'
 import {
@@ -32,11 +33,7 @@ const EMPTY_PIN = Array(PIN_LENGTH).fill('')
  * sign-out would look like a button that does nothing.
  */
 function signedOutInThisTab(): boolean {
-  try {
-    return Boolean(window.sessionStorage.getItem(SIGNED_OUT_KEY))
-  } catch {
-    return false
-  }
+  return signedOutOnPurpose(window.sessionStorage, SIGNED_OUT_KEY)
 }
 
 function initials(name: string) {
@@ -175,15 +172,16 @@ export function SignIn() {
    * the clinic desk would land back on its gate the moment it signed in.
    */
   const demoSignInAllowed = useRef(true)
+  /** Whether the session the page opened with has reported yet (see demoSession). */
+  const settled = useRef(false)
   useEffect(() => {
+    if (user === undefined) return
+    const first = !settled.current
+    settled.current = true
     if (!user) return
     demoSignInAllowed.current = false
-    // A real sign-in clears this tab's sign-out, so the demo opens next time.
-    try {
-      window.sessionStorage.removeItem(SIGNED_OUT_KEY)
-    } catch {
-      // Storage blocked: nothing to clear.
-    }
+    // Only a real sign-in clears this tab's sign-out, so the demo opens next time.
+    if (countsAsSignIn(first, true)) clearSignOutMark(window.sessionStorage, SIGNED_OUT_KEY)
   }, [user])
   useEffect(() => {
     if (!__MUNDA_DEMO_AUTH__ || user !== null || demoSignInDone.current) return

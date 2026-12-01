@@ -49,6 +49,7 @@ import { verifyPack } from './lib/provenance'
 import { currentIdToken, signOutFirebase, type SignedInUser } from './lib/firebase'
 import { sameWorker, type WorkerAccess } from './lib/access'
 import { DEFAULT_LOCALE, isLocale, type Locale } from './lib/i18n'
+import { markSignedOut } from './lib/demoSession'
 import { readReviewedPacks, reviewedLocale } from './lib/packReview'
 import { readThemePreference, type Theme } from './lib/theme'
 
@@ -409,11 +410,7 @@ export const useApp = create<AppState>()(
         // The demo device signs itself back in on load. A tab that signed out on
         // purpose has to be able to stay on the sign-in screen, so it records the
         // choice; the next successful sign-in clears it.
-        try {
-          window.sessionStorage.setItem(SIGNED_OUT_KEY, '1')
-        } catch {
-          // Storage blocked: the demo still opens, the screen just cannot stay put.
-        }
+        markSignedOut(window.sessionStorage, SIGNED_OUT_KEY)
         // Drop the key too: from here the device holds ciphertext only.
         window.setTimeout(lockVault, 0)
         // Identity ends with the session; local records stay encrypted until the
