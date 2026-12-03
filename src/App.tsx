@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Analytics } from '@vercel/analytics/react'
 import { useApp } from './store'
 import { useBackHandler } from './lib/back'
 import { AccessError, requireDistrictRole, sameWorker } from './lib/access'
@@ -276,6 +277,7 @@ export default function App() {
         />
       )}
       <Toast />
+      <Analytics />
     </div>
   )
 }

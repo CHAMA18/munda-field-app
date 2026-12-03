@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Analytics } from '@vercel/analytics/react'
 import type {
   ClinicActionName,
   ClinicEscalationItem,
@@ -177,16 +178,19 @@ export function ClinicInbox() {
   }
 
   return (
-    <ClinicBoard
-      key={user.uid}
-      user={user}
-      onSignOut={signOut}
-      onLock={lock}
-      onDenied={denyAccess}
-      theme={theme}
-      onTheme={setTheme}
-      {...deskLocale}
-    />
+    <>
+      <ClinicBoard
+        key={user.uid}
+        user={user}
+        onSignOut={signOut}
+        onLock={lock}
+        onDenied={denyAccess}
+        theme={theme}
+        onTheme={setTheme}
+        {...deskLocale}
+      />
+      <Analytics />
+    </>
   )
 }
 
