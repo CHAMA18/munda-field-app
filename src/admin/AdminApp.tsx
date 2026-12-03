@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { Analytics } from '@vercel/analytics/react'
 import { AuthShell } from '../components/AuthShell'
 import { Icon } from '../components/Icon'
 import { SignInRoleSwitcher } from '../components/SignInRoleSwitcher'
@@ -110,6 +111,7 @@ export function AdminApp() {
           <button className="auth-switch" onClick={signOut}>Use a different account</button>
         </>
       )}
+      <Analytics />
     </AuthShell>
   )
 }
